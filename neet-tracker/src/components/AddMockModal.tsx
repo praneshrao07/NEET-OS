@@ -10,6 +10,7 @@ interface AddMockModalProps {
   onSave: (mock: Omit<MockTest, 'id' | 'mockNumber'> & { id?: string; mockNumber?: number }) => void;
   editingMock?: MockTest | null;
   nextMockNumber: number;
+  examYear?: number;
 }
 
 export const AddMockModal: React.FC<AddMockModalProps> = ({
@@ -18,6 +19,7 @@ export const AddMockModal: React.FC<AddMockModalProps> = ({
   onSave,
   editingMock,
   nextMockNumber,
+  examYear = 2027,
 }) => {
   const { theme } = useTheme();
   const [name, setName] = useState('');
@@ -148,7 +150,7 @@ export const AddMockModal: React.FC<AddMockModalProps> = ({
                 {editingMock ? `Edit Mock #${editingMock.mockNumber}` : `Log Mock Test #${nextMockNumber}`}
               </h2>
               <p className="text-xs text-[#8E9AAA]">
-                NEET UG 2026 Examination Scoring & Auto-Calculations
+                NEET UG {examYear} Examination Scoring & Auto-Calculations
               </p>
             </div>
           </div>
@@ -207,7 +209,7 @@ export const AddMockModal: React.FC<AddMockModalProps> = ({
             </div>
           </div>
 
-          {/* Subject Marks (Strictly NEET UG 2026: Physics 180, Chem 180, Bio 360) */}
+          {/* Subject Marks (Strictly NEET UG Pattern: Physics 180, Chem 180, Bio 360) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-[#8E9AAA]">

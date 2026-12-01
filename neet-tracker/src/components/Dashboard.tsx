@@ -264,7 +264,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
           <div className="mt-2 text-[10px] font-medium flex items-center gap-1" style={{ color: theme.accentGlow }}>
             <Sparkles className="w-3 h-3" style={{ color: theme.accentGlow }} />
-            <span>NEET 2026 Goal</span>
+            <span>NEET {settings.examYear || 2027} Goal</span>
           </div>
         </div>
 
@@ -292,7 +292,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
           <div className="mt-2 text-[10px] text-[#8E9AAA]">
-            {kpi.targetGap === 'Target Met' ? 'Maintain momentum!' : 'To reach 650+ target'}
+            {kpi.targetGap === 'Target Met' ? 'Maintain momentum!' : `To reach ${settings.targetScore}+ target`}
           </div>
         </div>
       </div>

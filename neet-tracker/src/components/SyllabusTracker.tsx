@@ -6,6 +6,8 @@ import {
   AlertCircle,
   Search,
   RotateCcw,
+  Undo2,
+  Trash2,
   Atom,
   FlaskConical,
   Dna,
@@ -23,21 +25,31 @@ import {
   computeSyllabusSummary,
   getChapterDueStatus,
   logRevisionForChapter,
+  undoRevisionForChapter,
   addDays,
   getTodayDateString,
+  getDefaultSyllabusTargetDate,
 } from '../utils/spacedRepetition';
 
 interface SyllabusTrackerProps {
   syllabus: ChapterProgress[];
+  syllabusTargetDate: string;
+  onUpdateTargetDate: (dateStr: string) => Promise<void> | void;
   onUpdateChapter: (id: string, updates: Partial<ChapterProgress>) => Promise<void>;
   onLogRevision: (id: string) => Promise<void>;
+  onUndoRevision: (id: string) => Promise<void>;
+  onResetChapter: (id: string) => Promise<void>;
   onResetSyllabus?: () => Promise<void>;
 }
 
 export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
   syllabus,
+  syllabusTargetDate,
+  onUpdateTargetDate,
   onUpdateChapter,
   onLogRevision,
+  onUndoRevision,
+  onResetChapter,
 }) => {
   const { theme } = useTheme();
 
@@ -48,18 +60,29 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'due' | 'Completed' | 'In Progress' | 'Not Started'>('all');
 
-  // Toast feedback state
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Toast feedback state (with optional inline Undo callback for chapter resets)
+  const [toastState, setToastState] = useState<{
+    message: string;
+    onUndo?: () => Promise<void> | void;
+  } | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const showToast = (message: string, onUndo?: () => Promise<void> | void) => {
+    setToastState({ message, onUndo });
     setTimeout(() => {
-      setToastMessage((current) => (current === msg ? null : current));
-    }, 3800);
+      setToastState((current) => (current?.message === message ? null : current));
+    }, 4500);
   };
 
+  const effectiveTargetDate =
+    syllabusTargetDate && /^\d{4}-\d{2}-\d{2}$/.test(syllabusTargetDate)
+      ? syllabusTargetDate
+      : getDefaultSyllabusTargetDate();
+
   // Compute live syllabus summary & KPIs
-  const summary = useMemo(() => computeSyllabusSummary(syllabus), [syllabus]);
+  const summary = useMemo(
+    () => computeSyllabusSummary(syllabus, effectiveTargetDate),
+    [syllabus, effectiveTargetDate]
+  );
 
   // Overall Circular Progress Ring calculations
   const ringRadius = 36;
@@ -107,7 +130,10 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
       }
     } else if (newStatus === 'Not Started') {
       updates.revisionCount = 0;
+      updates.completedAt = undefined;
+      updates.lastRevisionDate = undefined;
       updates.nextRevisionDue = null;
+      updates.revisionHistory = undefined;
     }
 
     await onUpdateChapter(chapter.id, updates);
@@ -141,10 +167,40 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
     );
   };
 
+  // Handle Undo Revision
+  const handleUndoRevisionClick = async (chapter: ChapterProgress) => {
+    if ((chapter.revisionCount || 0) === 0) return;
+    const reverted = undoRevisionForChapter(chapter);
+    await onUndoRevision(chapter.id);
+    const dueInfo = getChapterDueStatus(reverted);
+    showToast(
+      reverted.revisionCount === 0
+        ? `↶ Undid revision for ${chapter.name}: Back to R0 (Recall cleared)`
+        : `↶ Undid revision for ${chapter.name}: Back to R${reverted.revisionCount} (${dueInfo.label})`
+    );
+  };
+
+  // Handle single-chapter Reset to zero
+  const handleResetChapterClick = async (chapter: ChapterProgress) => {
+    const snapshot: ChapterProgress = { ...chapter };
+    await onResetChapter(chapter.id);
+    showToast(`Reset ${chapter.name} back to Not Started (0 Qs, R0)`, async () => {
+      await onUpdateChapter(snapshot.id, {
+        status: snapshot.status,
+        questionsSolved: snapshot.questionsSolved,
+        revisionCount: snapshot.revisionCount,
+        completedAt: snapshot.completedAt,
+        lastRevisionDate: snapshot.lastRevisionDate,
+        nextRevisionDue: snapshot.nextRevisionDue ?? null,
+        revisionHistory: snapshot.revisionHistory,
+      });
+    });
+  };
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-transparent">
       {/* Toast Notification */}
-      {toastMessage && (
+      {toastState && (
         <div
           className="fixed top-24 right-8 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border backdrop-blur-xl animate-bounce-once transition-all duration-300"
           style={{
@@ -157,9 +213,26 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             className="w-2.5 h-2.5 rounded-full animate-ping"
             style={{ backgroundColor: theme.accentPrimary }}
           ></div>
-          <span className="text-xs font-semibold text-white tracking-wide">{toastMessage}</span>
+          <span className="text-xs font-semibold text-white tracking-wide">{toastState.message}</span>
+          {toastState.onUndo && (
+            <button
+              onClick={async () => {
+                const undoFn = toastState.onUndo;
+                setToastState(null);
+                await undoFn?.();
+              }}
+              className="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              style={{
+                backgroundColor: `rgba(${theme.accentRgb}, 0.2)`,
+                color: theme.accentGlow,
+                border: `1px solid rgba(${theme.accentRgb}, 0.45)`,
+              }}
+            >
+              Undo
+            </button>
+          )}
           <button
-            onClick={() => setToastMessage(null)}
+            onClick={() => setToastState(null)}
             className="text-slate-400 hover:text-white p-0.5 ml-1 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
@@ -196,10 +269,30 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             >
               <Target className="w-4 h-4" style={{ color: theme.accentGlow }} />
             </div>
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-xs font-heading font-extrabold uppercase tracking-wider text-white">
-                Target: 31 Dec
-              </span>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <span className="text-xs font-heading font-extrabold uppercase tracking-wider text-white">
+                  Target:
+                </span>
+                <input
+                  type="date"
+                  value={effectiveTargetDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                      onUpdateTargetDate(val);
+                    }
+                  }}
+                  aria-label="Target Syllabus Completion Date"
+                  title="Edit Target Syllabus Completion Date"
+                  style={{
+                    colorScheme: 'dark',
+                    borderColor: `rgba(${theme.accentRgb}, 0.45)`,
+                    color: theme.accentGlow,
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-[#090E17]/90 border text-xs font-mono font-bold focus:outline-none cursor-pointer transition-all hover:brightness-110"
+                />
+              </label>
               <span className="text-slate-500 font-mono text-xs">|</span>
               <span className="text-xs font-mono font-bold text-white">
                 <span style={{ color: theme.accentGlow }}>{summary.daysRemaining}</span> Days Remaining
@@ -625,7 +718,7 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                   <th className="py-3 px-4 w-52">Questions Solved</th>
                   <th className="py-3 px-4 w-28 text-center">Revisions</th>
                   <th className="py-3 px-4 w-48">Next Active Recall Due</th>
-                  <th className="py-3 px-4 w-36 text-right">Action</th>
+                  <th className="py-3 px-4 min-w-[220px] text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#141E2F]/60 text-xs">
@@ -806,21 +899,64 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                           )}
                         </td>
 
-                        {/* Action: "+ Log Revision" */}
+                        {/* Action: Undo (↶) + "+ Log Revision" + Subtle Reset Chapter */}
                         <td className="py-3.5 px-4 text-right">
-                          <button
-                            onClick={() => handleLogRevisionClick(chapter)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wider text-white transition-all duration-200 hover:brightness-115 active:scale-95 cursor-pointer shadow-md"
-                            style={{
-                              background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
-                              boxShadow: isDueToday
-                                ? `0 0 15px rgba(${theme.accentRgb}, 0.5)`
-                                : undefined,
-                            }}
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>+ Log Revision</span>
-                          </button>
+                          {(() => {
+                            const revisionCount = chapter.revisionCount || 0;
+                            const isChapterClean =
+                              chapter.status === 'Not Started' &&
+                              (chapter.questionsSolved || 0) === 0 &&
+                              revisionCount === 0 &&
+                              !chapter.nextRevisionDue;
+                            return (
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUndoRevisionClick(chapter)}
+                                  disabled={revisionCount === 0}
+                                  aria-label={`Undo revision for ${chapter.name}`}
+                                  title={
+                                    revisionCount === 0
+                                      ? 'No revisions to undo'
+                                      : `Undo last revision (R${revisionCount} → R${revisionCount - 1})`
+                                  }
+                                  className="inline-flex items-center justify-center px-2 py-1.5 rounded-xl text-xs font-bold border border-slate-700/60 bg-[#090E17] text-slate-300 hover:text-white hover:border-slate-500 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer"
+                                >
+                                  <Undo2 className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleLogRevisionClick(chapter)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wider text-white transition-all duration-200 hover:brightness-115 active:scale-95 cursor-pointer shadow-md whitespace-nowrap"
+                                  style={{
+                                    background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
+                                    boxShadow: isDueToday
+                                      ? `0 0 15px rgba(${theme.accentRgb}, 0.5)`
+                                      : undefined,
+                                  }}
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>+ Log Revision</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetChapterClick(chapter)}
+                                  disabled={isChapterClean}
+                                  aria-label={`Reset chapter ${chapter.name}`}
+                                  title={
+                                    isChapterClean
+                                      ? 'Chapter already at zero'
+                                      : `Reset ${chapter.name} (status, revisions & questions to 0)`
+                                  }
+                                  className="inline-flex items-center justify-center p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })()}
                         </td>
                       </tr>
                     );

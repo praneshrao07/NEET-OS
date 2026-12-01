@@ -12,12 +12,16 @@ import {
   Info,
   BookOpen,
   Palette,
-  Check
+  Check,
+  AlertTriangle,
+  Calendar,
+  X
 } from 'lucide-react';
 import type { AppSettings, MockTest } from '../types';
 import type { ThemeId } from '../types/theme';
 import { INITIAL_MOCK_TESTS } from '../data/seedData';
 import { useTheme } from '../context/ThemeContext';
+import { getDefaultSyllabusTargetDate } from '../utils/spacedRepetition';
 
 interface SettingsProps {
   settings: AppSettings;
@@ -27,8 +31,11 @@ interface SettingsProps {
   onImportJSON: () => void;
   onExportCSV: () => void;
   onResetMocks: (mocks: MockTest[]) => void;
-  onResetSyllabus?: () => void;
+  onClearAllData: () => Promise<void>;
+  onResetSyllabus?: () => Promise<void>;
 }
+
+const EXAM_YEAR_OPTIONS = [2026, 2027, 2028, 2029, 2030];
 
 export const Settings: React.FC<SettingsProps> = ({
   settings,
@@ -38,6 +45,7 @@ export const Settings: React.FC<SettingsProps> = ({
   onImportJSON,
   onExportCSV,
   onResetMocks,
+  onClearAllData,
   onResetSyllabus,
 }) => {
   const { theme, themeId, setTheme, availableThemes } = useTheme();
@@ -45,44 +53,89 @@ export const Settings: React.FC<SettingsProps> = ({
   const [totalMocksGoal, setTotalMocksGoal] = useState(settings.totalMocksGoal);
   const [studentName, setStudentName] = useState(settings.studentName);
   const [targetCollege, setTargetCollege] = useState(settings.targetCollege);
+  const [examYear, setExamYear] = useState(settings.examYear || 2027);
+  const [syllabusTargetDate, setSyllabusTargetDate] = useState(
+    settings.syllabusTargetDate || getDefaultSyllabusTargetDate()
+  );
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<'clear-all' | 'load-samples' | 'reset-syllabus' | null>(null);
+  const [isProcessingModal, setIsProcessingModal] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  const showActionFeedback = (msg: string) => {
+    setActionFeedback(msg);
+    setTimeout(() => {
+      setActionFeedback((curr) => (curr === msg ? null : curr));
+    }, 3200);
+  };
 
   const handleSelectTheme = (newThemeId: ThemeId) => {
     setTheme(newThemeId);
     onSaveSettings({
       ...settings,
-      targetScore: Number(targetScore) || 650,
-      totalMocksGoal: Number(totalMocksGoal) || 200,
-      studentName: studentName.trim() || 'Aspirant 2026',
-      targetCollege: targetCollege.trim() || 'Top Government Medical College',
       theme: newThemeId,
     });
   };
 
+  const handleExamYearChange = (newYear: number) => {
+    setExamYear(newYear);
+    onSaveSettings({
+      ...settings,
+      examYear: newYear,
+    });
+  };
+
+  const handleSyllabusDateChange = (newDate: string) => {
+    setSyllabusTargetDate(newDate);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+      onSaveSettings({
+        ...settings,
+        syllabusTargetDate: newDate,
+      });
+    }
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(syllabusTargetDate)
+      ? syllabusTargetDate
+      : getDefaultSyllabusTargetDate();
     onSaveSettings({
       targetScore: Number(targetScore) || 650,
       totalMocksGoal: Number(totalMocksGoal) || 200,
-      studentName: studentName.trim() || 'Aspirant 2026',
+      studentName: studentName.trim(),
       targetCollege: targetCollege.trim() || 'Top Government Medical College',
+      examYear: Number(examYear) || 2027,
+      syllabusTargetDate: validDate,
       theme: themeId,
     });
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2500);
   };
 
-  const handleResetToSample = () => {
-    if (confirm('Load 18 realistic sample NEET mocks? This will append or replace sample records.')) {
-      onResetMocks(INITIAL_MOCK_TESTS);
+  const handleConfirmModalAction = async () => {
+    if (!confirmModal) return;
+    setIsProcessingModal(true);
+    try {
+      if (confirmModal === 'clear-all') {
+        await onClearAllData();
+        showActionFeedback('All mock tests and syllabus progress wiped clean to zero.');
+      } else if (confirmModal === 'load-samples') {
+        onResetMocks(INITIAL_MOCK_TESTS);
+        showActionFeedback('Loaded 18 sample mock tests.');
+      } else if (confirmModal === 'reset-syllabus') {
+        await onResetSyllabus?.();
+        showActionFeedback('All 73 syllabus chapters reset to Not Started.');
+      }
+      setConfirmModal(null);
+    } finally {
+      setIsProcessingModal(false);
     }
   };
 
-  const handleClearAll = () => {
-    if (confirm('Are you sure you want to clear ALL mock tests? This cannot be undone unless you have a JSON backup.')) {
-      onResetMocks([]);
-    }
-  };
+  const yearChoices = EXAM_YEAR_OPTIONS.includes(examYear)
+    ? EXAM_YEAR_OPTIONS
+    : [...EXAM_YEAR_OPTIONS, examYear].sort((a, b) => a - b);
 
   return (
     <div
@@ -253,13 +306,47 @@ export const Settings: React.FC<SettingsProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Exam Year
+                  </label>
+                  <select
+                    value={examYear}
+                    onChange={(e) => handleExamYearChange(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono font-bold text-xs text-white focus:outline-none cursor-pointer"
+                  >
+                    {yearChoices.map((yr) => (
+                      <option key={yr} value={yr} className="bg-[#0B1018] text-white">
+                        NEET UG {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5" style={{ color: theme.accentPrimary }} />
+                    Syllabus Target Completion Date
+                  </label>
+                  <input
+                    type="date"
+                    value={syllabusTargetDate}
+                    onChange={(e) => handleSyllabusDateChange(e.target.value)}
+                    style={{ colorScheme: 'dark' }}
+                    className="w-full px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono text-xs text-white focus:outline-none cursor-pointer"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
                     Candidate Name
                   </label>
                   <input
                     type="text"
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
-                    placeholder="e.g. Dr. Aryan"
+                    placeholder={`Aspirant ${examYear}`}
                     className="w-full px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] text-xs text-white focus:outline-none"
                   />
                 </div>
@@ -339,9 +426,10 @@ export const Settings: React.FC<SettingsProps> = ({
                 <span>Export Complete CSV</span>
               </button>
 
-              {/* Reset to 18 realistic sample mocks */}
+              {/* Reset to 18 realistic sample mocks (Strictly Manual) */}
               <button
-                onClick={handleResetToSample}
+                type="button"
+                onClick={() => setConfirmModal('load-samples')}
                 className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-amber-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4 text-amber-400" />
@@ -351,11 +439,8 @@ export const Settings: React.FC<SettingsProps> = ({
               {/* Reset Syllabus Schedule */}
               {onResetSyllabus && (
                 <button
-                  onClick={() => {
-                    if (window.confirm('Reset all 73 chapters to the default NEET 2026 spaced repetition schedule?')) {
-                      onResetSyllabus();
-                    }
-                  }}
+                  type="button"
+                  onClick={() => setConfirmModal('reset-syllabus')}
                   className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-cyan-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4 text-cyan-400" />
@@ -364,13 +449,20 @@ export const Settings: React.FC<SettingsProps> = ({
               )}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-[#141F32] flex items-center justify-between">
+            <div className="mt-4 pt-3 border-t border-[#141F32] flex items-center justify-between gap-3">
               <span className="text-[11px] text-slate-500">
                 Currently tracking: <strong className="text-slate-300 font-mono">{mocks.length}</strong> mocks
               </span>
+              {actionFeedback && (
+                <span className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  {actionFeedback}
+                </span>
+              )}
               <button
-                onClick={handleClearAll}
-                className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 hover:underline cursor-pointer"
+                type="button"
+                onClick={() => setConfirmModal('clear-all')}
+                className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 hover:underline cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Clear All Data
@@ -379,12 +471,12 @@ export const Settings: React.FC<SettingsProps> = ({
           </div>
         </div>
 
-        {/* Right Column: NEET UG 2026 Examination Blueprint */}
+        {/* Right Column: NEET UG Examination Blueprint */}
         <div className="space-y-6">
           <div className="card-panel p-5">
             <h3 className="font-heading font-bold text-sm text-white mb-1 flex items-center gap-2">
               <BookOpen className="w-4 h-4" style={{ color: theme.accentPrimary }} />
-              NEET (UG) 2026 Official Pattern & Blueprint
+              NEET (UG) {examYear} Official Pattern & Blueprint
             </h3>
             <p className="text-xs text-slate-400 mb-4">
               National Testing Agency (NTA) official 720-marks framework
@@ -468,6 +560,123 @@ export const Settings: React.FC<SettingsProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Confirmation Modal */}
+      {confirmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#080D16] p-6 space-y-4 shadow-2xl"
+            style={{
+              border:
+                confirmModal === 'clear-all'
+                  ? '1px solid rgba(244, 63, 94, 0.45)'
+                  : `1px solid rgba(${theme.accentRgb}, 0.4)`,
+              boxShadow:
+                confirmModal === 'clear-all'
+                  ? '0 0 35px rgba(244, 63, 94, 0.2)'
+                  : `0 0 35px rgba(${theme.accentRgb}, 0.25)`,
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    confirmModal === 'clear-all'
+                      ? 'bg-rose-500/15 border border-rose-500/40 text-rose-400'
+                      : 'bg-amber-500/15 border border-amber-500/40 text-amber-400'
+                  }`}
+                >
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-heading font-bold text-base text-white">
+                    {confirmModal === 'clear-all'
+                      ? 'Clear All Data & Reset to Zero?'
+                      : confirmModal === 'load-samples'
+                      ? 'Load 18 Sample Mock Tests?'
+                      : 'Reset All 73 Syllabus Chapters?'}
+                  </h4>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {confirmModal === 'clear-all'
+                      ? 'This action permanently wipes your tracking records.'
+                      : confirmModal === 'load-samples'
+                      ? 'Optional demonstration data for testing analytics.'
+                      : 'Clears progress across Physics, Chemistry & Biology.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                disabled={isProcessingModal}
+                className="p-1 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {confirmModal === 'clear-all' && (
+              <div className="p-3.5 rounded-xl bg-rose-950/20 border border-rose-500/25 text-xs text-slate-300 space-y-1.5">
+                <p className="font-semibold text-rose-300">The following will be reset cleanly to zero:</p>
+                <ul className="list-disc list-inside space-y-1 text-slate-300">
+                  <li>All logged mock tests will be permanently removed (<span className="font-mono text-white">0 mocks</span>).</li>
+                  <li>All syllabus chapters reset to <span className="font-mono text-white">Not Started</span>, <span className="font-mono text-white">0 questions</span>, <span className="font-mono text-white">R0</span> revisions, and no due dates.</li>
+                  <li>No sample or placeholder data will be repopulated.</li>
+                </ul>
+              </div>
+            )}
+
+            {confirmModal === 'load-samples' && (
+              <p className="text-xs text-slate-300 leading-relaxed">
+                This will replace your current mock test list with 18 realistic sample NEET mocks. Export a JSON backup first if you want to keep existing records.
+              </p>
+            )}
+
+            {confirmModal === 'reset-syllabus' && (
+              <p className="text-xs text-slate-300 leading-relaxed">
+                This will reset all 73 chapters back to <strong className="text-white">Not Started</strong> with <strong className="text-white">0 questions solved</strong>, <strong className="text-white">0 revisions</strong>, and cleared recall dates. Your mock test records will remain untouched.
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                disabled={isProcessingModal}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-[#0E1522] border border-[#1A2840] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmModalAction}
+                disabled={isProcessingModal}
+                className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-white transition-all cursor-pointer ${
+                  confirmModal === 'clear-all'
+                    ? 'bg-rose-600 hover:bg-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.35)]'
+                    : 'hover:brightness-110'
+                }`}
+                style={
+                  confirmModal !== 'clear-all'
+                    ? {
+                        background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
+                        boxShadow: `0 0 15px rgba(${theme.accentRgb}, 0.35)`,
+                      }
+                    : undefined
+                }
+              >
+                {isProcessingModal
+                  ? 'Working...'
+                  : confirmModal === 'clear-all'
+                  ? 'Wipe Everything to Zero'
+                  : confirmModal === 'load-samples'
+                  ? 'Load Sample Mocks'
+                  : 'Reset Syllabus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D1524" />
+      <stop offset="55%" stop-color="#070B13" />
+      <stop offset="100%" stop-color="#04060A" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#20D9FF" stop-opacity="0.75" />
+      <stop offset="50%" stop-color="#00A8FF" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#008CFF" stop-opacity="0.7" />
+    </linearGradient>
+    <radialGradient id="ambientGlow" cx="50%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#00A8FF" stop-opacity="0.24" />
+      <stop offset="65%" stop-color="#00A8FF" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#00A8FF" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="stethGrad" x1="120" y1="96" x2="408" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5CEEFF" />
+      <stop offset="50%" stop-color="#20D9FF" />
+      <stop offset="100%" stop-color="#008CFF" />
+    </linearGradient>
+    <filter id="cyanGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.08   0 0 0 0 0.78   0 0 0 0 1  0 0 0 0.65 0" result="glowColor" />
+      <feMerge>
+        <feMergeNode in="glowColor" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded Dark Slate/Black App Tile -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="8" />
+  <circle cx="256" cy="252" r="200" fill="url(#ambientGlow)" />
+
+  <!-- Minimal Stethoscope Silhouette -->
+  <g filter="url(#cyanGlow)" stroke="url(#stethGrad)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left & Right Earpiece Tips -->
+    <path d="M 164 114 L 138 114 C 130 114 126 120 126 128 L 126 190 C 126 246 168 286 216 286 C 264 286 306 246 306 190 L 306 128 C 306 120 302 114 294 114 L 268 114" />
+
+    <!-- Main Tubing Loop to Chest Piece -->
+    <path d="M 216 286 L 216 326 C 216 376 254 406 302 406 C 350 406 382 374 382 326 L 382 258" />
+
+    <!-- Chest Piece (Diaphragm) Outer Ring -->
+    <circle cx="382" cy="222" r="34" fill="#070C16" stroke="url(#stethGrad)" stroke-width="22" />
+  </g>
+
+  <!-- Chest Piece Inner Core Highlight -->
+  <circle cx="382" cy="222" r="11" fill="#7CF3FF" />
+</svg>

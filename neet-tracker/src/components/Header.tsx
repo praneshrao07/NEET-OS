@@ -2,14 +2,21 @@ import React from 'react';
 import { Plus, Calendar, ArrowRight } from 'lucide-react';
 import type { KPIData, TabType } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { formatDisplayDate } from '../utils/spacedRepetition';
 
 interface HeaderProps {
   kpi: KPIData;
   onOpenAddModal: () => void;
   currentTab?: TabType;
+  syllabusTargetDate?: string;
 }
 
-export const Header: React.FC<HeaderProps> = ({ kpi, onOpenAddModal, currentTab = 'dashboard' }) => {
+export const Header: React.FC<HeaderProps> = ({
+  kpi,
+  onOpenAddModal,
+  currentTab = 'dashboard',
+  syllabusTargetDate,
+}) => {
   const { theme } = useTheme();
 
   const currentDate = new Date().toLocaleDateString('en-US', {
@@ -60,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({ kpi, onOpenAddModal, currentTab 
             <span className="text-xs font-semibold" style={{ color: theme.accentPrimary }}>Spaced Repetition</span>
             <ArrowRight className="w-3 h-3" style={{ color: theme.accentGlow }} />
             <span className="text-xs font-bold tracking-wide" style={{ color: theme.accentGlow }}>
-              Target: 31 Dec
+              Target: {formatDisplayDate(syllabusTargetDate)}
             </span>
           </>
         ) : (

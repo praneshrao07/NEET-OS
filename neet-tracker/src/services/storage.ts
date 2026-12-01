@@ -1,6 +1,7 @@
 import type { MockTest, AppSettings, ChapterProgress } from '../types';
-import { INITIAL_MOCK_TESTS, DEFAULT_SETTINGS } from '../data/seedData';
-import { INITIAL_SYLLABUS_PROGRESS, getCleanInitialSyllabus } from '../data/syllabusData';
+import { DEFAULT_SETTINGS } from '../data/seedData';
+import { getCleanInitialSyllabus } from '../data/syllabusData';
+import { getDefaultSyllabusTargetDate } from '../utils/spacedRepetition';
 
 // Augment window object for Electron API bridge
 declare global {
@@ -28,12 +29,37 @@ const STORAGE_KEYS = {
   SYLLABUS: 'neet_mock_tracker_syllabus_v1',
 };
 
+function normalizeSettings(raw: Partial<AppSettings> | null | undefined): AppSettings {
+  const merged: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    syllabusTargetDate: getDefaultSyllabusTargetDate(),
+    ...(raw || {}),
+  };
+
+  // Migrate legacy default uncustomized name from v0.2 when examYear wasn't yet saved
+  if (raw && raw.examYear === undefined && raw.studentName === 'Aspirant 2026') {
+    merged.studentName = '';
+  }
+
+  if (!merged.examYear || isNaN(Number(merged.examYear))) {
+    merged.examYear = DEFAULT_SETTINGS.examYear;
+  } else {
+    merged.examYear = Number(merged.examYear);
+  }
+
+  if (!merged.syllabusTargetDate || !/^\d{4}-\d{2}-\d{2}$/.test(merged.syllabusTargetDate)) {
+    merged.syllabusTargetDate = getDefaultSyllabusTargetDate();
+  }
+
+  return merged;
+}
+
 export const StorageService = {
   async getMocks(): Promise<MockTest[]> {
     if (window.electronAPI) {
       try {
         const electronMocks = await window.electronAPI.getMocks();
-        if (electronMocks && electronMocks.length > 0) {
+        if (Array.isArray(electronMocks)) {
           return electronMocks;
         }
       } catch (err) {
@@ -43,9 +69,9 @@ export const StorageService = {
 
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.MOCKS);
-      if (stored) {
+      if (stored !== null) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
@@ -53,9 +79,7 @@ export const StorageService = {
       console.error('Failed reading localStorage mocks:', e);
     }
 
-    // Default seed data
-    await this.saveMocks(INITIAL_MOCK_TESTS);
-    return INITIAL_MOCK_TESTS;
+    return [];
   },
 
   async saveMocks(mocks: MockTest[]): Promise<void> {
@@ -78,8 +102,8 @@ export const StorageService = {
     if (window.electronAPI) {
       try {
         const electronSettings = await window.electronAPI.getSettings();
-        if (electronSettings && electronSettings.targetScore) {
-          return electronSettings;
+        if (electronSettings && typeof electronSettings === 'object') {
+          return normalizeSettings(electronSettings);
         }
       } catch (err) {
         console.warn('Error reading Electron settings, falling back:', err);
@@ -89,13 +113,13 @@ export const StorageService = {
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.SETTINGS);
       if (stored) {
-        return { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
+        return normalizeSettings(JSON.parse(stored));
       }
     } catch (e) {
       console.error('Failed reading localStorage settings:', e);
     }
 
-    return DEFAULT_SETTINGS;
+    return normalizeSettings(DEFAULT_SETTINGS);
   },
 
   async saveSettings(settings: AppSettings): Promise<void> {
@@ -118,7 +142,7 @@ export const StorageService = {
     if (window.electronAPI) {
       try {
         const electronSyllabus = await window.electronAPI.getSyllabus();
-        if (electronSyllabus && electronSyllabus.length > 0) {
+        if (Array.isArray(electronSyllabus) && electronSyllabus.length > 0) {
           return electronSyllabus;
         }
       } catch (err) {
@@ -128,7 +152,7 @@ export const StorageService = {
 
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.SYLLABUS);
-      if (stored) {
+      if (stored !== null) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed;
@@ -138,9 +162,7 @@ export const StorageService = {
       console.error('Failed reading localStorage syllabus:', e);
     }
 
-    // Default seed data
-    await this.saveSyllabus(INITIAL_SYLLABUS_PROGRESS);
-    return INITIAL_SYLLABUS_PROGRESS;
+    return getCleanInitialSyllabus();
   },
 
   async saveSyllabus(syllabus: ChapterProgress[]): Promise<void> {
@@ -159,15 +181,24 @@ export const StorageService = {
     }
   },
 
-  async resetSyllabus(clean = false): Promise<ChapterProgress[]> {
-    const fresh = clean ? getCleanInitialSyllabus() : INITIAL_SYLLABUS_PROGRESS;
+  async resetSyllabus(): Promise<ChapterProgress[]> {
+    const fresh = getCleanInitialSyllabus();
     await this.saveSyllabus(fresh);
     return fresh;
   },
 
+  async clearAllData(): Promise<ChapterProgress[]> {
+    const freshSyllabus = getCleanInitialSyllabus();
+    await Promise.all([
+      this.saveMocks([]),
+      this.saveSyllabus(freshSyllabus),
+    ]);
+    return freshSyllabus;
+  },
+
   async exportJSON(mocks: MockTest[], settings: AppSettings, syllabus?: ChapterProgress[]): Promise<void> {
     const payload = JSON.stringify({
-      version: '2026.2',
+      version: '0.3.0',
       exportedAt: new Date().toISOString(),
       settings,
       mocks,
@@ -270,12 +301,12 @@ export const StorageService = {
     try {
       const data = JSON.parse(rawContent);
       if (Array.isArray(data)) {
-        return { mocks: data, settings: DEFAULT_SETTINGS };
+        return { mocks: data, settings: normalizeSettings(DEFAULT_SETTINGS) };
       }
       if (data.mocks && Array.isArray(data.mocks)) {
         return {
           mocks: data.mocks,
-          settings: data.settings || DEFAULT_SETTINGS,
+          settings: normalizeSettings(data.settings),
           syllabus: Array.isArray(data.syllabus) ? data.syllabus : undefined,
         };
       }

@@ -1,10 +1,13 @@
 import type { MockTest, AppSettings } from '../types';
+import { getDefaultSyllabusTargetDate } from '../utils/spacedRepetition';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   targetScore: 650,
   totalMocksGoal: 200,
-  studentName: 'Aspirant 2026',
+  studentName: '',
   targetCollege: 'AIIMS New Delhi / Top GMC',
+  examYear: 2027,
+  syllabusTargetDate: getDefaultSyllabusTargetDate(),
   theme: 'electric-blue',
 };
 

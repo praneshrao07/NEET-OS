@@ -15,6 +15,8 @@ import { useTheme } from '../context/ThemeContext';
 
 interface MockLogProps {
   mocks: MockTest[];
+  examYear?: number;
+  targetScore?: number;
   onOpenAddModal: () => void;
   onEditMock: (mock: MockTest) => void;
   onDeleteMock: (id: string) => void;
@@ -24,6 +26,8 @@ interface MockLogProps {
 
 export const MockLog: React.FC<MockLogProps> = ({
   mocks,
+  examYear = 2027,
+  targetScore = 650,
   onOpenAddModal,
   onEditMock,
   onDeleteMock,
@@ -98,7 +102,7 @@ export const MockLog: React.FC<MockLogProps> = ({
             Mock Log Registry
           </h2>
           <p className="text-xs text-[#8E9AAA] mt-0.5">
-            Complete records of all attempted NEET (UG) 2026 practice tests
+            Complete records of all attempted NEET (UG) {examYear} practice tests
           </p>
         </div>
 
@@ -245,7 +249,7 @@ export const MockLog: React.FC<MockLogProps> = ({
                 </tr>
               ) : (
                 paginatedMocks.map((mock) => {
-                  const isTargetMet = mock.total >= 650;
+                  const isTargetMet = mock.total >= targetScore;
                   return (
                     <tr
                       key={mock.id}

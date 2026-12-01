@@ -1,8 +1,8 @@
 {
   "name": "neet-os",
   "private": true,
-  "version": "1.0.0",
-  "description": "NEET OS - UG 2026 Mock Test Desktop Analytics Platform",
+  "version": "0.3.0",
+  "description": "NEET OS - UG Mock Test Desktop Analytics Platform",
   "author": "NEET OS",
   "main": "dist-electron/main.cjs",
   "type": "module",
@@ -30,28 +30,18 @@
       "build/icon.png"
     ],
     "win": {
-      "icon": "build/icon.ico",
-      "executableName": "NEET OS",
       "target": [
         {
           "target": "portable",
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
         }
-      ]
+      ],
+      "icon": "build/icon.ico"
     },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+    "portable": {
+      "artifactName": "NEET-OS-v${version}-Portable.exe"
     }
   },
   "dependencies": {

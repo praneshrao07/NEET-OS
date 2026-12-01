@@ -19,10 +19,12 @@ export interface MockTest {
 import type { ThemeId } from './theme';
 
 export interface AppSettings {
-  targetScore: number;       // default 650
-  totalMocksGoal: number;    // default 200
+  targetScore: number;        // default 650
+  totalMocksGoal: number;     // default 200
   studentName: string;
   targetCollege: string;
+  examYear: number;           // default 2027
+  syllabusTargetDate: string; // YYYY-MM-DD
   theme?: ThemeId;
 }
 
@@ -31,6 +33,14 @@ export type TabType = 'dashboard' | 'syllabus' | 'mock-log' | 'settings';
 export type SubjectType = 'physics' | 'chemistry' | 'biology';
 
 export type ChapterStatus = 'Not Started' | 'In Progress' | 'Completed';
+
+export interface RevisionHistoryEntry {
+  status: ChapterStatus;
+  revisionCount: number;
+  completedAt?: string;
+  lastRevisionDate?: string;
+  nextRevisionDue?: string | null;
+}
 
 export interface ChapterProgress {
   id: string;
@@ -43,6 +53,7 @@ export interface ChapterProgress {
   completedAt?: string; // YYYY-MM-DD
   lastRevisionDate?: string; // YYYY-MM-DD
   nextRevisionDue?: string | null; // YYYY-MM-DD or null
+  revisionHistory?: RevisionHistoryEntry[];
 }
 
 export type DueStatusType = 'due-today' | 'overdue' | 'in-future' | 'not-scheduled';

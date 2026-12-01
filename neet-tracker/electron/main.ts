@@ -1,8 +1,44 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, nativeImage } from 'electron';
 import path from 'path';
 import fs from 'fs';
 
 let mainWindow: BrowserWindow | null = null;
+
+function resolveWindowIcon(): Electron.NativeImage | string | undefined {
+  const pngCandidates = [
+    path.join(__dirname, '../build/icon.png'),
+    path.join(__dirname, '../dist/icon.png'),
+    path.join(__dirname, '../public/icon.png'),
+  ];
+  const icoCandidates = [
+    path.join(__dirname, '../build/icon.ico'),
+    path.join(__dirname, '../dist/favicon.ico'),
+    path.join(__dirname, '../public/favicon.ico'),
+  ];
+
+  for (const pngPath of pngCandidates) {
+    if (fs.existsSync(pngPath)) {
+      try {
+        const img = nativeImage.createFromBuffer(fs.readFileSync(pngPath));
+        if (!img.isEmpty()) {
+          return img;
+        }
+      } catch {
+        const img = nativeImage.createFromPath(pngPath);
+        if (!img.isEmpty()) {
+          return img;
+        }
+      }
+    }
+  }
+
+  if (!app.isPackaged) {
+    const icoPath = icoCandidates.find((p) => fs.existsSync(p));
+    if (icoPath) return icoPath;
+  }
+
+  return pngCandidates.find((p) => fs.existsSync(p));
+}
 
 function getDataFilePath() {
   const userDataDir = app.getPath('userData');
@@ -72,16 +108,11 @@ async function loadAppURL(window: BrowserWindow) {
 }
 
 function createWindow() {
-  const iconCandidates = [
-    path.join(__dirname, '../build/icon.ico'),
-    path.join(__dirname, '../dist/icon.png'),
-    path.join(__dirname, '../public/icon.png'),
-  ];
-  const iconPath = iconCandidates.find((p) => fs.existsSync(p));
+  const windowIcon = resolveWindowIcon();
 
   mainWindow = new BrowserWindow({
     title: 'NEET OS',
-    icon: iconPath,
+    icon: windowIcon,
     width: 1440,
     height: 920,
     minWidth: 1100,
@@ -110,6 +141,9 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('com.neetos.app');
+  }
   createWindow();
 
   app.on('activate', () => {
@@ -149,7 +183,7 @@ ipcMain.handle('window-is-maximized', () => {
 // Data persistence IPC
 ipcMain.handle('get-mocks', () => {
   const data = readStoredData();
-  return data?.mocks || null;
+  return data?.mocks ?? null;
 });
 
 ipcMain.handle('save-mocks', (_, mocks) => {
@@ -158,7 +192,7 @@ ipcMain.handle('save-mocks', (_, mocks) => {
 
 ipcMain.handle('get-settings', () => {
   const data = readStoredData();
-  return data?.settings || null;
+  return data?.settings ?? null;
 });
 
 ipcMain.handle('save-settings', (_, settings) => {
@@ -167,7 +201,7 @@ ipcMain.handle('save-settings', (_, settings) => {
 
 ipcMain.handle('get-syllabus', () => {
   const data = readStoredData();
-  return data?.syllabus || null;
+  return data?.syllabus ?? null;
 });
 
 ipcMain.handle('save-syllabus', (_, syllabus) => {

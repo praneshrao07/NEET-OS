@@ -6,7 +6,8 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   Target,
-  Edit2
+  Edit2,
+  Stethoscope
 } from 'lucide-react';
 import type { TabType, AppSettings } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -27,6 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   dueTodayCount = 0,
 }) => {
   const { theme } = useTheme();
+  const examYear = settings.examYear || 2027;
 
   const navItems: { id: TabType; label: string; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }> }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -45,14 +47,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="p-5 pb-6 border-b border-[#141E2F]/80">
           <div className="flex items-center gap-3">
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 overflow-hidden relative p-0.5"
+              className="w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 overflow-hidden relative"
               style={{
                 boxShadow: `0 0 16px rgba(${theme.accentRgb}, 0.35)`,
-                border: `1px solid rgba(${theme.accentRgb}, 0.4)`,
-                background: `linear-gradient(135deg, rgba(${theme.accentRgb}, 0.2), rgba(${theme.accentRgb}, 0.05))`,
+                border: `1px solid rgba(${theme.accentRgb}, 0.45)`,
+                background: `linear-gradient(135deg, rgba(${theme.accentRgb}, 0.22), rgba(7, 11, 19, 0.95))`,
               }}
             >
-              <img src="/icon.png" alt="NEET OS" className="w-full h-full object-cover rounded-lg" />
+              <Stethoscope
+                className="w-5 h-5 transition-colors duration-300"
+                style={{
+                  color: theme.accentGlow,
+                  filter: `drop-shadow(0 0 6px rgba(${theme.accentRgb}, 0.65))`,
+                }}
+              />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
@@ -67,7 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     border: `1px solid rgba(${theme.accentRgb}, 0.35)`,
                   }}
                 >
-                  2026
+                  {examYear}
                 </span>
               </div>
               <p className="text-[11px] text-[#8E9AAA] font-medium tracking-wide">
@@ -204,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div className="overflow-hidden">
             <p className="text-xs font-medium text-slate-200 truncate">
-              {settings.studentName || 'Doctor 2026'}
+              {settings.studentName?.trim() || `Aspirant ${examYear}`}
             </p>
             <p className="text-[10px] text-slate-500 truncate">
               {settings.targetCollege || 'Dream GMC Target'}

@@ -18,6 +18,31 @@ export function getTodayDateString(): string {
 }
 
 /**
+ * Returns default syllabus target completion date (YYYY-MM-DD): Dec 31 of the current year
+ */
+export function getDefaultSyllabusTargetDate(): string {
+  const today = new Date();
+  return `${today.getFullYear()}-12-31`;
+}
+
+/**
+ * Formats a YYYY-MM-DD date string into a concise display label (e.g., "Dec 31, 2026")
+ */
+export function formatDisplayDate(dateStr?: string): string {
+  const target =
+    dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+      ? dateStr
+      : getDefaultSyllabusTargetDate();
+  const parsed = parseDateString(target);
+  if (isNaN(parsed.getTime())) return target;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+/**
  * Parses YYYY-MM-DD into a midnight-normalized Date object
  */
 export function parseDateString(dateStr: string): Date {
@@ -115,9 +140,19 @@ export function getChapterDueStatus(chapter: ChapterProgress): ChapterDueInfo {
  */
 export function logRevisionForChapter(chapter: ChapterProgress): ChapterProgress {
   const todayStr = getTodayDateString();
-  const nextRevisionCount = chapter.status === 'Completed' ? chapter.revisionCount + 1 : 1;
+  const currentRevisionCount = chapter.revisionCount || 0;
+  const nextRevisionCount = chapter.status === 'Completed' ? currentRevisionCount + 1 : 1;
   const interval = getRevisionIntervalDays(nextRevisionCount);
   const nextDue = addDays(todayStr, interval);
+
+  const snapshot = {
+    status: chapter.status,
+    revisionCount: currentRevisionCount,
+    completedAt: chapter.completedAt,
+    lastRevisionDate: chapter.lastRevisionDate,
+    nextRevisionDue: chapter.nextRevisionDue ?? null,
+  };
+  const updatedHistory = [...(chapter.revisionHistory || []), snapshot].slice(-20);
 
   return {
     ...chapter,
@@ -126,6 +161,81 @@ export function logRevisionForChapter(chapter: ChapterProgress): ChapterProgress
     lastRevisionDate: todayStr,
     completedAt: chapter.completedAt || todayStr,
     nextRevisionDue: nextDue,
+    revisionHistory: updatedHistory,
+  };
+}
+
+/**
+ * Undoes the most recent revision on a chapter:
+ * Decrements revisionCount by 1, restores or recalculates the previous Next Active Recall Due date,
+ * or clears it if returning to R0.
+ */
+export function undoRevisionForChapter(chapter: ChapterProgress): ChapterProgress {
+  const currentCount = chapter.revisionCount || 0;
+  if (currentCount <= 0) {
+    return chapter;
+  }
+
+  const prevCount = currentCount - 1;
+  const history = chapter.revisionHistory ? [...chapter.revisionHistory] : [];
+  const lastSnapshot = history.length > 0 ? history.pop() : undefined;
+
+  if (prevCount === 0) {
+    const restoredStatus =
+      lastSnapshot && lastSnapshot.status !== 'Completed'
+        ? lastSnapshot.status
+        : chapter.status;
+    return {
+      ...chapter,
+      status: restoredStatus,
+      revisionCount: 0,
+      completedAt:
+        restoredStatus === 'Completed' ? lastSnapshot?.completedAt ?? chapter.completedAt : undefined,
+      lastRevisionDate: undefined,
+      nextRevisionDue: null,
+      revisionHistory: undefined,
+    };
+  }
+
+  if (lastSnapshot && lastSnapshot.revisionCount === prevCount) {
+    return {
+      ...chapter,
+      status: lastSnapshot.status,
+      revisionCount: prevCount,
+      completedAt: lastSnapshot.completedAt ?? chapter.completedAt,
+      lastRevisionDate: lastSnapshot.lastRevisionDate,
+      nextRevisionDue: lastSnapshot.nextRevisionDue ?? null,
+      revisionHistory: history.length > 0 ? history : undefined,
+    };
+  }
+
+  // Deterministic fallback when no revision history snapshot is present (e.g. imported backup)
+  const baseDate = chapter.lastRevisionDate || chapter.completedAt || getTodayDateString();
+  const prevInterval = getRevisionIntervalDays(prevCount);
+  const recalculatedDue = addDays(baseDate, prevInterval);
+
+  return {
+    ...chapter,
+    status: 'Completed',
+    revisionCount: prevCount,
+    nextRevisionDue: recalculatedDue,
+    revisionHistory: history.length > 0 ? history : undefined,
+  };
+}
+
+/**
+ * Resets a single chapter's status, revisions, questions solved, and recall schedule back to zero.
+ */
+export function resetChapterProgress(chapter: ChapterProgress): ChapterProgress {
+  return {
+    ...chapter,
+    status: 'Not Started',
+    questionsSolved: 0,
+    revisionCount: 0,
+    completedAt: undefined,
+    lastRevisionDate: undefined,
+    nextRevisionDue: null,
+    revisionHistory: undefined,
   };
 }
 
@@ -149,9 +259,12 @@ function buildSubjectSummary(chapters: ChapterProgress[], subject: SubjectType):
 }
 
 /**
- * Computes full syllabus KPIs and pace indicator for Target: 31 Dec
+ * Computes full syllabus KPIs and pace indicator for a configurable target completion date
  */
-export function computeSyllabusSummary(chapters: ChapterProgress[]): SyllabusSummary {
+export function computeSyllabusSummary(
+  chapters: ChapterProgress[],
+  targetDateStr?: string
+): SyllabusSummary {
   const totalChapters = chapters.length;
   const completedChapters = chapters.filter((c) => c.status === 'Completed').length;
   const completionPercent = totalChapters > 0 ? (completedChapters / totalChapters) * 100 : 0;
@@ -169,24 +282,29 @@ export function computeSyllabusSummary(chapters: ChapterProgress[]): SyllabusSum
     }
   }
 
-  // Calculate Days Remaining to 31 December
+  // Calculate Days Remaining to the configured target completion date
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const targetYear = today.getFullYear();
-  let targetDeadline = new Date(targetYear, 11, 31, 23, 59, 59, 999);
 
-  // If already past Dec 31 of current year, look to next year
-  if (today.getTime() > targetDeadline.getTime()) {
-    targetDeadline = new Date(targetYear + 1, 11, 31, 23, 59, 59, 999);
-  }
+  const effectiveTargetDateStr =
+    targetDateStr && /^\d{4}-\d{2}-\d{2}$/.test(targetDateStr)
+      ? targetDateStr
+      : getDefaultSyllabusTargetDate();
 
-  const diffTime = targetDeadline.getTime() - today.getTime();
-  const daysRemaining = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-  const weeksRemaining = Math.max(0.1, daysRemaining / 7);
+  const targetDeadline = parseDateString(effectiveTargetDateStr);
+  const daysRemaining = !isNaN(targetDeadline.getTime())
+    ? Math.max(0, Math.round((targetDeadline.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)))
+    : 0;
+
   const chaptersRemaining = Math.max(0, totalChapters - completedChapters);
+  const weeksRemaining = daysRemaining > 0 ? Math.max(1 / 7, daysRemaining / 7) : 1;
 
   const requiredPaceWeekly =
-    chaptersRemaining === 0 ? 0 : Number((chaptersRemaining / weeksRemaining).toFixed(1));
+    chaptersRemaining === 0
+      ? 0
+      : daysRemaining === 0
+      ? chaptersRemaining
+      : Number((chaptersRemaining / weeksRemaining).toFixed(1));
 
   return {
     totalChapters,

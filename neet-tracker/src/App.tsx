@@ -8,24 +8,34 @@ import { Settings } from './components/Settings';
 import { AddMockModal } from './components/AddMockModal';
 import { SyllabusTracker } from './components/SyllabusTracker';
 import type { MockTest, AppSettings, TabType, ChapterProgress } from './types';
-import { DEFAULT_SETTINGS, INITIAL_MOCK_TESTS } from './data/seedData';
-import { INITIAL_SYLLABUS_PROGRESS } from './data/syllabusData';
+import { DEFAULT_SETTINGS } from './data/seedData';
+import { getCleanInitialSyllabus } from './data/syllabusData';
 import { StorageService } from './services/storage';
 import { computeKPIData } from './utils/calculations';
-import { getChapterDueStatus, logRevisionForChapter } from './utils/spacedRepetition';
+import {
+  getChapterDueStatus,
+  logRevisionForChapter,
+  undoRevisionForChapter,
+  resetChapterProgress,
+} from './utils/spacedRepetition';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 
 const AppContent: React.FC<{
   mocks: MockTest[];
   syllabus: ChapterProgress[];
   settings: AppSettings;
+  settingsSyncKey: number;
   onSaveMock: (mock: Omit<MockTest, 'id' | 'mockNumber'> & { id?: string; mockNumber?: number }) => Promise<void>;
   onDeleteMock: (id: string) => Promise<void>;
   onToggleErrorAnalysis: (id: string) => Promise<void>;
   onSaveSettings: (settings: AppSettings) => Promise<void>;
+  onUpdateSyllabusTargetDate: (dateStr: string) => Promise<void>;
   onResetMocks: (mocks: MockTest[]) => Promise<void>;
+  onClearAllData: () => Promise<void>;
   onUpdateChapter: (id: string, updates: Partial<ChapterProgress>) => Promise<void>;
   onLogRevision: (id: string) => Promise<void>;
+  onUndoRevision: (id: string) => Promise<void>;
+  onResetChapter: (id: string) => Promise<void>;
   onResetSyllabus: () => Promise<void>;
   onExportJSON: () => Promise<void>;
   onImportJSON: () => Promise<void>;
@@ -34,13 +44,18 @@ const AppContent: React.FC<{
   mocks,
   syllabus,
   settings,
+  settingsSyncKey,
   onSaveMock,
   onDeleteMock,
   onToggleErrorAnalysis,
   onSaveSettings,
+  onUpdateSyllabusTargetDate,
   onResetMocks,
+  onClearAllData,
   onUpdateChapter,
   onLogRevision,
+  onUndoRevision,
+  onResetChapter,
   onResetSyllabus,
   onExportJSON,
   onImportJSON,
@@ -50,6 +65,7 @@ const AppContent: React.FC<{
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingMock, setEditingMock] = useState<MockTest | null>(null);
+  const examYear = settings.examYear || 2027;
 
   // Compute live KPIs
   const kpi = computeKPIData(mocks, settings);
@@ -70,7 +86,7 @@ const AppContent: React.FC<{
       style={{ backgroundColor: theme.bgPrimary }}
     >
       {/* Top Desktop Window Bar */}
-      <TitleBar />
+      <TitleBar examYear={examYear} />
 
       {/* Main App Body */}
       <div className="flex flex-1 overflow-hidden">
@@ -88,6 +104,7 @@ const AppContent: React.FC<{
           <Header
             kpi={kpi}
             currentTab={currentTab}
+            syllabusTargetDate={settings.syllabusTargetDate}
             onOpenAddModal={() => {
               setEditingMock(null);
               setIsAddModalOpen(true);
@@ -111,8 +128,12 @@ const AppContent: React.FC<{
             {currentTab === 'syllabus' && (
               <SyllabusTracker
                 syllabus={syllabus}
+                syllabusTargetDate={settings.syllabusTargetDate}
+                onUpdateTargetDate={onUpdateSyllabusTargetDate}
                 onUpdateChapter={onUpdateChapter}
                 onLogRevision={onLogRevision}
+                onUndoRevision={onUndoRevision}
+                onResetChapter={onResetChapter}
                 onResetSyllabus={onResetSyllabus}
               />
             )}
@@ -120,6 +141,8 @@ const AppContent: React.FC<{
             {currentTab === 'mock-log' && (
               <MockLog
                 mocks={mocks}
+                examYear={examYear}
+                targetScore={settings.targetScore}
                 onOpenAddModal={() => {
                   setEditingMock(null);
                   setIsAddModalOpen(true);
@@ -136,6 +159,7 @@ const AppContent: React.FC<{
 
             {currentTab === 'settings' && (
               <Settings
+                key={settingsSyncKey}
                 settings={settings}
                 mocks={mocks}
                 onSaveSettings={onSaveSettings}
@@ -143,6 +167,7 @@ const AppContent: React.FC<{
                 onImportJSON={onImportJSON}
                 onExportCSV={onExportCSV}
                 onResetMocks={onResetMocks}
+                onClearAllData={onClearAllData}
                 onResetSyllabus={onResetSyllabus}
               />
             )}
@@ -160,6 +185,7 @@ const AppContent: React.FC<{
         onSave={onSaveMock}
         editingMock={editingMock}
         nextMockNumber={nextMockNumber}
+        examYear={examYear}
       />
     </div>
   );
@@ -169,9 +195,10 @@ export const App: React.FC = () => {
   const [mocks, setMocks] = useState<MockTest[]>([]);
   const [syllabus, setSyllabus] = useState<ChapterProgress[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [settingsSyncKey, setSettingsSyncKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Initialize data on mount
+  // Initialize data on mount (strictly zero-data on fresh launch)
   useEffect(() => {
     async function initData() {
       try {
@@ -180,23 +207,28 @@ export const App: React.FC = () => {
           StorageService.getSettings(),
           StorageService.getSyllabus(),
         ]);
-        setMocks(loadedMocks && loadedMocks.length > 0 ? loadedMocks : INITIAL_MOCK_TESTS);
+        setMocks(Array.isArray(loadedMocks) ? loadedMocks : []);
         setSettings(loadedSettings || DEFAULT_SETTINGS);
         setSyllabus(
-          loadedSyllabus && loadedSyllabus.length > 0
+          Array.isArray(loadedSyllabus) && loadedSyllabus.length > 0
             ? loadedSyllabus
-            : INITIAL_SYLLABUS_PROGRESS
+            : getCleanInitialSyllabus()
         );
       } catch (err) {
         console.error('Error loading initial data:', err);
-        setMocks(INITIAL_MOCK_TESTS);
-        setSyllabus(INITIAL_SYLLABUS_PROGRESS);
+        setMocks([]);
+        setSyllabus(getCleanInitialSyllabus());
       } finally {
         setIsLoading(false);
       }
     }
     initData();
   }, []);
+
+  // Keep browser/window title synchronized with selected examYear
+  useEffect(() => {
+    document.title = `NEET OS | UG ${settings.examYear || 2027} Mock Analytics`;
+  }, [settings.examYear]);
 
   // Handlers
   const handleSaveMock = async (
@@ -248,9 +280,24 @@ export const App: React.FC = () => {
     await StorageService.saveSettings(newSettings);
   };
 
+  const handleUpdateSyllabusTargetDate = async (dateStr: string) => {
+    const updated: AppSettings = {
+      ...settings,
+      syllabusTargetDate: dateStr,
+    };
+    setSettings(updated);
+    await StorageService.saveSettings(updated);
+  };
+
   const handleResetMocks = async (newMocks: MockTest[]) => {
     setMocks(newMocks);
     await StorageService.saveMocks(newMocks);
+  };
+
+  const handleClearAllData = async () => {
+    const freshSyllabus = await StorageService.clearAllData();
+    setMocks([]);
+    setSyllabus(freshSyllabus);
   };
 
   // Syllabus Handlers
@@ -266,8 +313,20 @@ export const App: React.FC = () => {
     await StorageService.saveSyllabus(updated);
   };
 
+  const handleUndoRevision = async (id: string) => {
+    const updated = syllabus.map((c) => (c.id === id ? undoRevisionForChapter(c) : c));
+    setSyllabus(updated);
+    await StorageService.saveSyllabus(updated);
+  };
+
+  const handleResetChapter = async (id: string) => {
+    const updated = syllabus.map((c) => (c.id === id ? resetChapterProgress(c) : c));
+    setSyllabus(updated);
+    await StorageService.saveSyllabus(updated);
+  };
+
   const handleResetSyllabus = async () => {
-    const fresh = await StorageService.resetSyllabus(false);
+    const fresh = await StorageService.resetSyllabus();
     setSyllabus(fresh);
   };
 
@@ -280,6 +339,7 @@ export const App: React.FC = () => {
     if (imported) {
       setMocks(imported.mocks);
       setSettings(imported.settings);
+      setSettingsSyncKey((k) => k + 1);
       await StorageService.saveMocks(imported.mocks);
       await StorageService.saveSettings(imported.settings);
       if (imported.syllabus && imported.syllabus.length > 0) {
@@ -300,7 +360,7 @@ export const App: React.FC = () => {
         <div className="w-12 h-12 rounded-xl bg-blue-600/20 border border-[#00A8FF]/50 flex items-center justify-center animate-pulse shadow-[0_0_20px_rgba(0,168,255,0.4)]">
           <span className="text-[#00A8FF] font-bold text-lg font-heading">N</span>
         </div>
-        <p className="mt-4 text-xs font-mono text-slate-400">Initializing NEET OS 2026 Engine...</p>
+        <p className="mt-4 text-xs font-mono text-slate-400">Initializing NEET OS Engine...</p>
       </div>
     );
   }
@@ -311,13 +371,18 @@ export const App: React.FC = () => {
         mocks={mocks}
         syllabus={syllabus}
         settings={settings}
+        settingsSyncKey={settingsSyncKey}
         onSaveMock={handleSaveMock}
         onDeleteMock={handleDeleteMock}
         onToggleErrorAnalysis={handleToggleErrorAnalysis}
         onSaveSettings={handleSaveSettings}
+        onUpdateSyllabusTargetDate={handleUpdateSyllabusTargetDate}
         onResetMocks={handleResetMocks}
+        onClearAllData={handleClearAllData}
         onUpdateChapter={handleUpdateChapter}
         onLogRevision={handleLogRevision}
+        onUndoRevision={handleUndoRevision}
+        onResetChapter={handleResetChapter}
         onResetSyllabus={handleResetSyllabus}
         onExportJSON={handleExportJSON}
         onImportJSON={handleImportJSON}
