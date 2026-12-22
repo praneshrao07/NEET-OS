@@ -33,11 +33,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 36 components
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - name: Accept Android SDK licenses & install SDK 36
+        run: |
+          SDKM="$(command -v sdkmanager || find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          echo "Using sdkmanager: ${SDKM}"
+          (yes || true) | "${SDKM}" --licenses >/dev/null
+          "${SDKM}" "platforms;android-36" "build-tools;35.0.0"
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
