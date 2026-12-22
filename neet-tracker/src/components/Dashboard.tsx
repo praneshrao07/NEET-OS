@@ -87,9 +87,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const offset = circ - (pct / 100) * circ;
 
     return (
-      <div className="flex flex-col items-center p-3 rounded-xl bg-[#090E17]/80 border border-[#141F32]">
-        <div className="relative w-16 h-16 flex items-center justify-center mb-1.5">
-          <svg className="w-16 h-16 transform -rotate-90">
+      <div className="flex flex-col items-center p-2 sm:p-3 rounded-xl bg-[#090E17]/80 border border-[#141F32] min-w-0">
+        <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center mb-1.5">
+          <svg className="w-14 h-14 sm:w-16 sm:h-16 transform -rotate-90" viewBox="0 0 64 64">
             <circle cx="32" cy="32" r={radius} stroke="#131B2B" strokeWidth="4" fill="transparent" />
             <circle
               cx="32"
@@ -105,25 +105,25 @@ export const Dashboard: React.FC<DashboardProps> = ({
             />
           </svg>
           <div className="absolute text-center">
-            <span className="font-mono font-bold text-xs text-white block leading-tight">{pct}%</span>
+            <span className="font-mono font-bold text-[11px] sm:text-xs text-white block leading-tight">{pct}%</span>
           </div>
         </div>
-        <span className="text-[11px] font-semibold text-slate-300 block">{label}</span>
-        <span className="text-[10px] font-mono text-[#8E9AAA] mt-0.5">
+        <span className="text-[10px] sm:text-[11px] font-semibold text-slate-300 block truncate max-w-full">{label}</span>
+        <span className="text-[9px] sm:text-[10px] font-mono text-[#8E9AAA] mt-0.5 whitespace-nowrap">
           {value} / {target}
         </span>
-        <span className="text-[9px] text-slate-500 mt-0.5">{subtext}</span>
+        <span className="text-[9px] text-slate-500 mt-0.5 truncate max-w-full">{subtext}</span>
       </div>
     );
   };
 
   return (
     <div
-      className="flex-1 overflow-y-auto px-6 py-5 space-y-5 custom-scrollbar transition-colors duration-250"
+      className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 md:py-5 mobile-scroll-clearance space-y-4 sm:space-y-5 custom-scrollbar transition-colors duration-250"
       style={{ backgroundColor: theme.bgPrimary }}
     >
       {/* ---------------- 1. TOP 7 KPI CARDS ROW ---------------- */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3">
         {/* KPI 1: Mocks Completed */}
         <div className="card-panel p-3.5 flex flex-col justify-between">
           <div>
@@ -269,7 +269,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         {/* KPI 7: Target Gap */}
-        <div className="card-panel p-3.5 flex flex-col justify-between">
+        <div className="card-panel p-3.5 flex flex-col justify-between col-span-2 md:col-span-1">
           <div>
             <div className="flex items-center justify-between text-[#8E9AAA] mb-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider">Target Gap</span>
@@ -298,7 +298,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* ---------------- 2. TOTAL MARKS TRAJECTORY CHART ---------------- */}
-      <div className="card-panel p-5 relative overflow-hidden">
+      <div className="card-panel p-4 sm:p-5 relative overflow-hidden">
         {/* Glow ambient background */}
         <div
           className="absolute top-0 left-1/3 w-80 h-32 rounded-full blur-3xl pointer-events-none transition-colors duration-500"
@@ -307,8 +307,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         {/* Chart Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-heading font-bold text-base text-white tracking-wide">
                 Total Marks Trajectory
               </h2>
@@ -328,11 +328,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {/* Subject Breakdown Toggle */}
             <button
+              type="button"
               onClick={() => setShowSubjectBreakdown(!showSubjectBreakdown)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer"
+              className="flex items-center gap-1.5 min-h-[34px] md:min-h-0 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer"
               style={
                 showSubjectBreakdown
                   ? {
@@ -354,8 +355,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {/* Filter pills */}
             <div className="flex items-center bg-[#090E17] border border-[#162438] rounded-lg p-0.5">
               <button
+                type="button"
                 onClick={() => setChartFilter('all')}
-                className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
+                className="min-h-[32px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
                 style={
                   chartFilter === 'all'
                     ? { backgroundColor: theme.accentPrimary, color: '#ffffff', fontWeight: 600 }
@@ -365,8 +367,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 All ({sortedMocks.length})
               </button>
               <button
+                type="button"
                 onClick={() => setChartFilter('20')}
-                className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
+                className="min-h-[32px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
                 style={
                   chartFilter === '20'
                     ? { backgroundColor: theme.accentPrimary, color: '#ffffff', fontWeight: 600 }
@@ -376,8 +379,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Last 20
               </button>
               <button
+                type="button"
                 onClick={() => setChartFilter('10')}
-                className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
+                className="min-h-[32px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
                 style={
                   chartFilter === '10'
                     ? { backgroundColor: theme.accentPrimary, color: '#ffffff', fontWeight: 600 }
@@ -391,14 +395,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         {/* Recharts Trajectory Line */}
-        <div className="h-72 w-full">
+        <div className="h-60 sm:h-72 w-full min-w-0">
           {displayChartData.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-500">
               <Activity className="w-8 h-8 text-slate-600 mb-2 animate-pulse" />
               <p className="text-sm">No mock test data logged yet.</p>
               <button
+                type="button"
                 onClick={onOpenAddModal}
-                className="mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-3 min-h-[38px] md:min-h-0 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                 style={{
                   backgroundColor: `rgba(${theme.accentRgb}, 0.2)`,
                   color: theme.accentPrimary,
@@ -409,7 +414,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={displayChartData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
+              <LineChart data={displayChartData} margin={{ top: 14, right: 12, left: -14, bottom: 0 }}>
                 <defs>
                   <linearGradient id="scoreGlow" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={theme.accentPrimary} stopOpacity={0.4} />
@@ -561,8 +566,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         {/* Legend / Key breakdown under chart */}
-        <div className="mt-3 pt-3 border-t border-[#141F32] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-          <div className="flex items-center gap-4">
+        <div className="mt-3 pt-3 border-t border-[#141F32] flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <div className="flex items-center gap-1.5">
               <span
                 className="w-3 h-1 rounded-full"
@@ -606,7 +611,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* ---------------- 3. BOTTOM 3 ANALYTICAL PANELS ---------------- */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
         {/* Panel 1: Subject Performance (Left) */}
         <div className="card-panel p-4 flex flex-col justify-between">
           <div>
@@ -717,7 +722,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
 
             {/* 3 Circular Donut Progress Indicators */}
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
               {renderCircleProgress(
                 'Latest',
                 kpi.latestScore,

@@ -1,21 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Minus, Square, Copy, X } from 'lucide-react';
 import appLogo from '../assets/logo.png';
+import { isElectronRuntime, isNativeCapacitor } from '../utils/platform';
 
 interface TitleBarProps {
   examYear?: number;
 }
 
 export const TitleBar: React.FC<TitleBarProps> = ({ examYear = 2027 }) => {
-  const [isElectron, setIsElectron] = useState(false);
+  const isElectron = isElectronRuntime();
+  const isNative = isNativeCapacitor();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
     if (window.electronAPI) {
-      setIsElectron(true);
       window.electronAPI.isMaximized().then(setIsMaximized).catch(() => {});
     }
   }, []);
+
+  // Never show desktop titlebar or window controls on Android / native mobile
+  if (isNative) {
+    return null;
+  }
 
   const handleMinimize = () => {
     window.electronAPI?.minimizeWindow();
@@ -34,7 +40,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({ examYear = 2027 }) => {
   };
 
   return (
-    <div className="h-8 bg-[#040609] border-b border-[#111A28] flex items-center justify-between px-3 select-none app-drag-region z-50 shrink-0">
+    <div
+      className={`h-8 bg-[#040609] border-b border-[#111A28] items-center justify-between px-3 select-none app-drag-region z-50 shrink-0 ${
+        isElectron ? 'flex' : 'hidden md:flex'
+      }`}
+    >
       <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
         <img src={appLogo} alt="NEET OS" className="w-4 h-4 rounded-sm object-cover shadow-sm shadow-cyan-500/30" />
         <span className="text-slate-200 font-semibold tracking-wide">NEET OS</span>

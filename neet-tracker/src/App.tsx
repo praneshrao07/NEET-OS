@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
+import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
 import { MockLog } from './components/MockLog';
@@ -12,6 +14,7 @@ import { DEFAULT_SETTINGS } from './data/seedData';
 import { getCleanInitialSyllabus } from './data/syllabusData';
 import { StorageService } from './services/storage';
 import { computeKPIData } from './utils/calculations';
+import { isNativeCapacitor } from './utils/platform';
 import {
   getChapterDueStatus,
   logRevisionForChapter,
@@ -61,16 +64,62 @@ const AppContent: React.FC<{
   onImportJSON,
   onExportCSV,
 }) => {
-  const { theme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingMock, setEditingMock] = useState<MockTest | null>(null);
   const examYear = settings.examYear || 2027;
 
+  // Keep latest state in refs for the Capacitor hardware back button listener
+  const isAddModalOpenRef = useRef(isAddModalOpen);
+  const currentTabRef = useRef(currentTab);
+  useEffect(() => {
+    isAddModalOpenRef.current = isAddModalOpen;
+  }, [isAddModalOpen]);
+  useEffect(() => {
+    currentTabRef.current = currentTab;
+  }, [currentTab]);
+
+  // Sync theme if a backup JSON changed settings.theme
+  useEffect(() => {
+    if (settingsSyncKey > 0 && settings.theme) {
+      setTheme(settings.theme);
+    }
+  }, [settingsSyncKey, settings.theme, setTheme]);
+
+  // Handle native Android hardware back button cleanly
+  useEffect(() => {
+    if (!isNativeCapacitor()) return;
+    let removed = false;
+    let resolvedHandle: { remove: () => Promise<void> } | null = null;
+    void CapacitorApp.addListener('backButton', () => {
+      if (isAddModalOpenRef.current) {
+        setIsAddModalOpen(false);
+        setEditingMock(null);
+      } else if (currentTabRef.current !== 'dashboard') {
+        setCurrentTab('dashboard');
+      } else {
+        void CapacitorApp.exitApp();
+      }
+    }).then((handle) => {
+      if (removed) {
+        void handle.remove();
+      } else {
+        resolvedHandle = handle;
+      }
+    });
+    return () => {
+      removed = true;
+      if (resolvedHandle) {
+        void resolvedHandle.remove();
+      }
+    };
+  }, []);
+
   // Compute live KPIs
   const kpi = computeKPIData(mocks, settings);
 
-  // Active recall due today count for sidebar badge
+  // Active recall due today count for navigation badge
   const dueTodayCount = syllabus.filter(
     (c) => getChapterDueStatus(c).status === 'due-today'
   ).length;
@@ -82,15 +131,15 @@ const AppContent: React.FC<{
 
   return (
     <div
-      className="flex flex-col h-screen w-screen text-[#F5F7FA] overflow-hidden select-none transition-colors duration-250"
+      className="flex flex-col h-dvh md:h-screen w-screen text-[#F5F7FA] overflow-hidden select-none transition-colors duration-250"
       style={{ backgroundColor: theme.bgPrimary }}
     >
-      {/* Top Desktop Window Bar */}
+      {/* Top Desktop Window Bar (hidden on Android / mobile non-Electron) */}
       <TitleBar examYear={examYear} />
 
       {/* Main App Body */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Navigation Sidebar */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* Desktop Navigation Sidebar */}
         <Sidebar
           currentTab={currentTab}
           onSelectTab={setCurrentTab}
@@ -100,18 +149,19 @@ const AppContent: React.FC<{
         />
 
         {/* Workspace Area: Header + Active Tab Content */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           <Header
             kpi={kpi}
             currentTab={currentTab}
             syllabusTargetDate={settings.syllabusTargetDate}
+            examYear={examYear}
             onOpenAddModal={() => {
               setEditingMock(null);
               setIsAddModalOpen(true);
             }}
           />
 
-          <main className="flex-1 overflow-hidden flex flex-col">
+          <main className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
             {currentTab === 'dashboard' && (
               <Dashboard
                 mocks={mocks}
@@ -174,6 +224,13 @@ const AppContent: React.FC<{
           </main>
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation Bar (< 768px) */}
+      <BottomNav
+        currentTab={currentTab}
+        onSelectTab={setCurrentTab}
+        dueTodayCount={dueTodayCount}
+      />
 
       {/* Add / Edit Mock Test Modal */}
       <AddMockModal

@@ -39,7 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className="w-64 border-r border-[#141E2F] flex flex-col justify-between shrink-0 select-none h-full transition-colors duration-200"
+      className="hidden md:flex w-64 border-r border-[#141E2F] flex-col justify-between shrink-0 select-none h-full transition-colors duration-200"
       style={{ backgroundColor: theme.bgSidebar }}
     >
       {/* Brand Header */}

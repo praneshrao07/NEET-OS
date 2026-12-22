@@ -1,7 +1,13 @@
+import { Preferences } from '@capacitor/preferences';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import type { MockTest, AppSettings, ChapterProgress } from '../types';
+import type { ThemeId } from '../types/theme';
+import { THEMES } from '../types/theme';
 import { DEFAULT_SETTINGS } from '../data/seedData';
 import { getCleanInitialSyllabus } from '../data/syllabusData';
 import { getDefaultSyllabusTargetDate } from '../utils/spacedRepetition';
+import { isElectronRuntime, isNativeCapacitor } from '../utils/platform';
 
 // Augment window object for Electron API bridge
 declare global {
@@ -23,11 +29,60 @@ declare global {
   }
 }
 
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   MOCKS: 'neet_mock_tracker_mocks_v1',
   SETTINGS: 'neet_mock_tracker_settings_v1',
   SYLLABUS: 'neet_mock_tracker_syllabus_v1',
+  THEME: 'neet_mock_tracker_theme_v1',
 };
+
+function readLocalStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch (e) {
+    console.error(`Failed reading localStorage key "${key}":`, e);
+    return null;
+  }
+}
+
+function writeLocalStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    console.error(`Failed saving localStorage key "${key}":`, e);
+  }
+}
+
+async function readNonElectronKey(key: string): Promise<string | null> {
+  if (isNativeCapacitor()) {
+    try {
+      const { value } = await Preferences.get({ key });
+      if (value !== null && value !== undefined) {
+        return value;
+      }
+    } catch (e) {
+      console.warn(`Error reading Capacitor Preferences key "${key}", falling back to localStorage:`, e);
+    }
+  }
+  return readLocalStorage(key);
+}
+
+async function writeNonElectronKey(key: string, value: string): Promise<void> {
+  // Mirror to localStorage for fast synchronous theme boot & backup fallback
+  writeLocalStorage(key, value);
+
+  if (isNativeCapacitor()) {
+    try {
+      await Preferences.set({ key, value });
+    } catch (e) {
+      console.error(`Failed saving Capacitor Preferences key "${key}":`, e);
+    }
+  }
+}
+
+function isValidThemeId(value: unknown): value is ThemeId {
+  return typeof value === 'string' && value in THEMES;
+}
 
 function normalizeSettings(raw: Partial<AppSettings> | null | undefined): AppSettings {
   const merged: AppSettings = {
@@ -51,10 +106,131 @@ function normalizeSettings(raw: Partial<AppSettings> | null | undefined): AppSet
     merged.syllabusTargetDate = getDefaultSyllabusTargetDate();
   }
 
+  if (!isValidThemeId(merged.theme)) {
+    merged.theme = DEFAULT_SETTINGS.theme;
+  }
+
   return merged;
 }
 
+function triggerBrowserBlobDownload(content: string, fileName: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  // Delay revocation so mobile browsers/WebViews finish initiating the download
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function exportFileCrossPlatform(
+  content: string,
+  fileName: string,
+  filterName: string,
+  extensions: string[],
+  mimeType: string
+): Promise<boolean> {
+  // 1. Windows Electron Desktop (unchanged IPC flow)
+  if (window.electronAPI) {
+    return window.electronAPI.exportData(content, fileName, filterName, extensions);
+  }
+
+  // 2. Native Android / Capacitor (write to app cache + open native Share sheet; zero storage permissions needed)
+  if (isNativeCapacitor()) {
+    try {
+      const writeResult = await Filesystem.writeFile({
+        path: fileName,
+        data: content,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      });
+
+      await Share.share({
+        title: fileName,
+        url: writeResult.uri,
+        dialogTitle: `Save or Share ${fileName}`,
+      });
+      return true;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // Treat user cancelling the Android share sheet as a clean no-op
+      if (/cancel/i.test(message)) {
+        return false;
+      }
+      console.warn('Native export/share failed, falling back to Blob download:', err);
+    }
+  }
+
+  // 3. Standard Web / Fallback Blob download
+  triggerBrowserBlobDownload(content, fileName, mimeType);
+  return true;
+}
+
+function pickJsonFileViaInput(): Promise<string | null> {
+  return new Promise<string | null>((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    // Include application/json and text/plain so Android document pickers don't grey out .json files
+    input.accept = '.json,application/json,text/plain';
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.opacity = '0';
+
+    let settled = false;
+    const cleanup = () => {
+      if (input.parentNode) {
+        input.parentNode.removeChild(input);
+      }
+    };
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+    };
+
+    input.addEventListener('cancel', () => finish(null), { once: true });
+    input.addEventListener(
+      'change',
+      async (e) => {
+        const file = (e.target as HTMLInputElement).files?.[0];
+        if (!file) {
+          finish(null);
+          return;
+        }
+        try {
+          if (typeof file.text === 'function') {
+            const text = await file.text();
+            finish(text);
+          } else {
+            const reader = new FileReader();
+            reader.onload = (event) => finish(typeof event.target?.result === 'string' ? event.target.result : null);
+            reader.onerror = () => finish(null);
+            reader.readAsText(file);
+          }
+        } catch {
+          finish(null);
+        }
+      },
+      { once: true }
+    );
+
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
 export const StorageService = {
+  getStorageBackend(): 'electron' | 'capacitor' | 'web' {
+    if (isElectronRuntime()) return 'electron';
+    if (isNativeCapacitor()) return 'capacitor';
+    return 'web';
+  },
+
   async getMocks(): Promise<MockTest[]> {
     if (window.electronAPI) {
       try {
@@ -68,7 +244,7 @@ export const StorageService = {
     }
 
     try {
-      const stored = localStorage.getItem(STORAGE_KEYS.MOCKS);
+      const stored = await readNonElectronKey(STORAGE_KEYS.MOCKS);
       if (stored !== null) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
@@ -76,26 +252,26 @@ export const StorageService = {
         }
       }
     } catch (e) {
-      console.error('Failed reading localStorage mocks:', e);
+      console.error('Failed reading mocks:', e);
     }
 
     return [];
   },
 
   async saveMocks(mocks: MockTest[]): Promise<void> {
-    try {
-      localStorage.setItem(STORAGE_KEYS.MOCKS, JSON.stringify(mocks));
-    } catch (e) {
-      console.error('Failed saving to localStorage:', e);
-    }
+    const serialized = JSON.stringify(mocks);
 
     if (window.electronAPI) {
+      writeLocalStorage(STORAGE_KEYS.MOCKS, serialized);
       try {
         await window.electronAPI.saveMocks(mocks);
       } catch (err) {
         console.error('Failed saving to Electron AppData:', err);
       }
+      return;
     }
+
+    await writeNonElectronKey(STORAGE_KEYS.MOCKS, serialized);
   },
 
   async getSettings(): Promise<AppSettings> {
@@ -111,31 +287,58 @@ export const StorageService = {
     }
 
     try {
-      const stored = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      const stored = await readNonElectronKey(STORAGE_KEYS.SETTINGS);
       if (stored) {
-        return normalizeSettings(JSON.parse(stored));
+        const parsed = JSON.parse(stored) as Partial<AppSettings>;
+        if (!isValidThemeId(parsed.theme)) {
+          const savedTheme = await readNonElectronKey(STORAGE_KEYS.THEME);
+          if (isValidThemeId(savedTheme)) {
+            parsed.theme = savedTheme;
+          }
+        }
+        return normalizeSettings(parsed);
+      }
+
+      const savedTheme = await readNonElectronKey(STORAGE_KEYS.THEME);
+      if (isValidThemeId(savedTheme)) {
+        return normalizeSettings({ ...DEFAULT_SETTINGS, theme: savedTheme });
       }
     } catch (e) {
-      console.error('Failed reading localStorage settings:', e);
+      console.error('Failed reading settings:', e);
     }
 
     return normalizeSettings(DEFAULT_SETTINGS);
   },
 
   async saveSettings(settings: AppSettings): Promise<void> {
-    try {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-    } catch (e) {
-      console.error('Failed saving settings to localStorage:', e);
-    }
+    const serialized = JSON.stringify(settings);
 
     if (window.electronAPI) {
+      writeLocalStorage(STORAGE_KEYS.SETTINGS, serialized);
+      if (isValidThemeId(settings.theme)) {
+        writeLocalStorage(STORAGE_KEYS.THEME, settings.theme);
+      }
       try {
         await window.electronAPI.saveSettings(settings);
       } catch (err) {
         console.error('Failed saving settings to Electron:', err);
       }
+      return;
     }
+
+    await writeNonElectronKey(STORAGE_KEYS.SETTINGS, serialized);
+    if (isValidThemeId(settings.theme)) {
+      await writeNonElectronKey(STORAGE_KEYS.THEME, settings.theme);
+    }
+  },
+
+  async saveTheme(themeId: ThemeId): Promise<void> {
+    if (!isValidThemeId(themeId)) return;
+    if (window.electronAPI) {
+      writeLocalStorage(STORAGE_KEYS.THEME, themeId);
+      return;
+    }
+    await writeNonElectronKey(STORAGE_KEYS.THEME, themeId);
   },
 
   async getSyllabus(): Promise<ChapterProgress[]> {
@@ -151,7 +354,7 @@ export const StorageService = {
     }
 
     try {
-      const stored = localStorage.getItem(STORAGE_KEYS.SYLLABUS);
+      const stored = await readNonElectronKey(STORAGE_KEYS.SYLLABUS);
       if (stored !== null) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -159,26 +362,26 @@ export const StorageService = {
         }
       }
     } catch (e) {
-      console.error('Failed reading localStorage syllabus:', e);
+      console.error('Failed reading syllabus:', e);
     }
 
     return getCleanInitialSyllabus();
   },
 
   async saveSyllabus(syllabus: ChapterProgress[]): Promise<void> {
-    try {
-      localStorage.setItem(STORAGE_KEYS.SYLLABUS, JSON.stringify(syllabus));
-    } catch (e) {
-      console.error('Failed saving syllabus to localStorage:', e);
-    }
+    const serialized = JSON.stringify(syllabus);
 
     if (window.electronAPI) {
+      writeLocalStorage(STORAGE_KEYS.SYLLABUS, serialized);
       try {
         await window.electronAPI.saveSyllabus(syllabus);
       } catch (err) {
         console.error('Failed saving syllabus to Electron:', err);
       }
+      return;
     }
+
+    await writeNonElectronKey(STORAGE_KEYS.SYLLABUS, serialized);
   },
 
   async resetSyllabus(): Promise<ChapterProgress[]> {
@@ -198,7 +401,7 @@ export const StorageService = {
 
   async exportJSON(mocks: MockTest[], settings: AppSettings, syllabus?: ChapterProgress[]): Promise<void> {
     const payload = JSON.stringify({
-      version: '0.3.0',
+      version: '0.4.0',
       exportedAt: new Date().toISOString(),
       settings,
       mocks,
@@ -206,20 +409,7 @@ export const StorageService = {
     }, null, 2);
 
     const fileName = `neet-os-backup-${new Date().toISOString().slice(0, 10)}.json`;
-
-    if (window.electronAPI) {
-      await window.electronAPI.exportData(payload, fileName, 'JSON Files', ['json']);
-      return;
-    }
-
-    // Web fallback
-    const blob = new Blob([payload], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
+    await exportFileCrossPlatform(payload, fileName, 'JSON Files', ['json'], 'application/json');
   },
 
   async exportCSV(mocks: MockTest[]): Promise<void> {
@@ -259,19 +449,7 @@ export const StorageService = {
 
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const fileName = `neet-mock-records-${new Date().toISOString().slice(0, 10)}.csv`;
-
-    if (window.electronAPI) {
-      await window.electronAPI.exportData(csvContent, fileName, 'CSV Files', ['csv']);
-      return;
-    }
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(url);
+    await exportFileCrossPlatform(csvContent, fileName, 'CSV Files', ['csv'], 'text/csv;charset=utf-8;');
   },
 
   async importJSON(): Promise<{ mocks: MockTest[]; settings: AppSettings; syllabus?: ChapterProgress[] } | null> {
@@ -280,20 +458,7 @@ export const StorageService = {
     if (window.electronAPI) {
       rawContent = await window.electronAPI.importData();
     } else {
-      rawContent = await new Promise<string | null>((resolve) => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.json';
-        input.onchange = (e) => {
-          const file = (e.target as HTMLInputElement).files?.[0];
-          if (!file) return resolve(null);
-          const reader = new FileReader();
-          reader.onload = (event) => resolve(event.target?.result as string);
-          reader.onerror = () => resolve(null);
-          reader.readAsText(file);
-        };
-        input.click();
-      });
+      rawContent = await pickJsonFileViaInput();
     }
 
     if (!rawContent) return null;

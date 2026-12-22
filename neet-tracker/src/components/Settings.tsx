@@ -139,7 +139,7 @@ export const Settings: React.FC<SettingsProps> = ({
 
   return (
     <div
-      className="flex-1 overflow-y-auto px-6 py-5 space-y-6 custom-scrollbar transition-colors duration-250"
+      className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 md:py-5 mobile-scroll-clearance space-y-5 sm:space-y-6 custom-scrollbar transition-colors duration-250"
       style={{ backgroundColor: theme.bgPrimary }}
     >
       {/* Header */}
@@ -154,8 +154,8 @@ export const Settings: React.FC<SettingsProps> = ({
       </div>
 
       {/* ---------------- THEME PICKER SECTION ---------------- */}
-      <div className="card-panel p-5">
-        <div className="flex items-center justify-between mb-1">
+      <div className="card-panel p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
           <h3 className="font-heading font-bold text-sm text-white flex items-center gap-2">
             <Palette className="w-4 h-4" style={{ color: theme.accentPrimary }} />
             Luxury Dark Color Themes
@@ -176,14 +176,15 @@ export const Settings: React.FC<SettingsProps> = ({
         </p>
 
         {/* 5 Theme Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
           {availableThemes.map((t) => {
             const isSelected = t.id === themeId;
             return (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => handleSelectTheme(t.id)}
-                className={`relative p-3.5 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col justify-between overflow-hidden group ${
+                className={`relative p-3 sm:p-3.5 rounded-xl text-left transition-all duration-200 cursor-pointer flex flex-col justify-between overflow-hidden group last:col-span-2 sm:last:col-span-1 ${
                   isSelected ? 'scale-[1.02]' : 'hover:scale-[1.01]'
                 }`}
                 style={{
@@ -267,14 +268,15 @@ export const Settings: React.FC<SettingsProps> = ({
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
                   Target Score (Max 720)
                 </label>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <input
                     type="number"
+                    inputMode="numeric"
                     min="400"
                     max="720"
                     value={targetScore}
                     onChange={(e) => setTargetScore(Number(e.target.value))}
-                    className="w-36 px-3.5 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono font-bold text-lg text-white focus:outline-none"
+                    className="w-32 sm:w-36 px-3.5 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono font-bold text-lg text-white focus:outline-none"
                     required
                   />
                   <span className="text-xs text-[#8E9AAA]">
@@ -287,14 +289,15 @@ export const Settings: React.FC<SettingsProps> = ({
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
                   Total Mocks Milestone Goal
                 </label>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <input
                     type="number"
+                    inputMode="numeric"
                     min="10"
                     max="500"
                     value={totalMocksGoal}
                     onChange={(e) => setTotalMocksGoal(Number(e.target.value))}
-                    className="w-36 px-3.5 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono font-bold text-lg text-white focus:outline-none"
+                    className="w-32 sm:w-36 px-3.5 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono font-bold text-lg text-white focus:outline-none"
                     required
                   />
                   <span className="text-xs text-[#8E9AAA]">
@@ -311,7 +314,7 @@ export const Settings: React.FC<SettingsProps> = ({
                   <select
                     value={examYear}
                     onChange={(e) => handleExamYearChange(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono font-bold text-xs text-white focus:outline-none cursor-pointer"
+                    className="w-full min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono font-bold text-xs text-white focus:outline-none cursor-pointer"
                   >
                     {yearChoices.map((yr) => (
                       <option key={yr} value={yr} className="bg-[#0B1018] text-white">
@@ -331,7 +334,7 @@ export const Settings: React.FC<SettingsProps> = ({
                     value={syllabusTargetDate}
                     onChange={(e) => handleSyllabusDateChange(e.target.value)}
                     style={{ colorScheme: 'dark' }}
-                    className="w-full px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono text-xs text-white focus:outline-none cursor-pointer"
+                    className="w-full min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] font-mono text-xs text-white focus:outline-none cursor-pointer"
                     required
                   />
                 </div>
@@ -347,7 +350,7 @@ export const Settings: React.FC<SettingsProps> = ({
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
                     placeholder={`Aspirant ${examYear}`}
-                    className="w-full px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] text-xs text-white focus:outline-none"
+                    className="w-full min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] text-xs text-white focus:outline-none"
                   />
                 </div>
 
@@ -360,15 +363,15 @@ export const Settings: React.FC<SettingsProps> = ({
                     value={targetCollege}
                     onChange={(e) => setTargetCollege(e.target.value)}
                     placeholder="e.g. AIIMS New Delhi / MAMC"
-                    className="w-full px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] text-xs text-white focus:outline-none"
+                    className="w-full min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] text-xs text-white focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-between">
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2.5">
                 <button
                   type="submit"
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-xs font-bold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                  className="flex items-center gap-2 min-h-[42px] sm:min-h-0 px-5 py-2.5 rounded-xl text-white text-xs font-bold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all cursor-pointer"
                   style={{
                     background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
                     boxShadow: `0 0 15px rgba(${theme.accentRgb}, 0.4)`,
@@ -389,20 +392,23 @@ export const Settings: React.FC<SettingsProps> = ({
           </div>
 
           {/* Backup & Persistence Panel */}
-          <div className="card-panel p-5">
+          <div className="card-panel p-4 sm:p-5">
             <h3 className="font-heading font-bold text-sm text-white mb-1 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: theme.accentGlow }}></span>
               Data Persistence & Local JSON Storage
             </h3>
             <p className="text-xs text-slate-400 mb-4">
-              All mocks are stored securely offline in your Windows AppData directory. Back up or restore anytime.
+              {typeof window !== 'undefined' && window.electronAPI
+                ? 'All mocks are stored securely offline in your Windows AppData directory. Back up or restore anytime.'
+                : 'All mocks, syllabus progress, and settings are stored securely offline on your device. Back up or restore anytime.'}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
               {/* Export JSON */}
               <button
+                type="button"
                 onClick={onExportJSON}
-                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-slate-500 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
+                className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-slate-500 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
               >
                 <Download className="w-4 h-4" style={{ color: theme.accentPrimary }} />
                 <span>Export JSON Backup</span>
@@ -410,8 +416,9 @@ export const Settings: React.FC<SettingsProps> = ({
 
               {/* Import JSON */}
               <button
+                type="button"
                 onClick={onImportJSON}
-                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-slate-500 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
+                className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-slate-500 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
               >
                 <Upload className="w-4 h-4" style={{ color: theme.accentGlow }} />
                 <span>Import JSON Backup</span>
@@ -419,8 +426,9 @@ export const Settings: React.FC<SettingsProps> = ({
 
               {/* Export CSV */}
               <button
+                type="button"
                 onClick={onExportCSV}
-                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-emerald-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
+                className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-emerald-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
               >
                 <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
                 <span>Export Complete CSV</span>
@@ -430,7 +438,7 @@ export const Settings: React.FC<SettingsProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmModal('load-samples')}
-                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-amber-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
+                className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-amber-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4 text-amber-400" />
                 <span>Load 18 Sample Mocks</span>
@@ -441,7 +449,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmModal('reset-syllabus')}
-                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-cyan-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
+                  className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 p-3 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-cyan-500/60 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4 text-cyan-400" />
                   <span>Reset Syllabus Schedule</span>
@@ -449,7 +457,7 @@ export const Settings: React.FC<SettingsProps> = ({
               )}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-[#141F32] flex items-center justify-between gap-3">
+            <div className="mt-4 pt-3 border-t border-[#141F32] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               <span className="text-[11px] text-slate-500">
                 Currently tracking: <strong className="text-slate-300 font-mono">{mocks.length}</strong> mocks
               </span>
@@ -462,7 +470,7 @@ export const Settings: React.FC<SettingsProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmModal('clear-all')}
-                className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 hover:underline cursor-pointer shrink-0"
+                className="min-h-[36px] sm:min-h-0 text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 hover:underline cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Clear All Data
@@ -563,9 +571,9 @@ export const Settings: React.FC<SettingsProps> = ({
 
       {/* Confirmation Modal */}
       {confirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
           <div
-            className="w-full max-w-md rounded-2xl bg-[#080D16] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#080D16] p-5 sm:p-6 space-y-4 shadow-2xl"
             style={{
               border:
                 confirmModal === 'clear-all'
@@ -607,9 +615,10 @@ export const Settings: React.FC<SettingsProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="Close confirmation dialog"
                 onClick={() => setConfirmModal(null)}
                 disabled={isProcessingModal}
-                className="p-1 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 flex items-center justify-center p-1 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -638,12 +647,12 @@ export const Settings: React.FC<SettingsProps> = ({
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmModal(null)}
                 disabled={isProcessingModal}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-[#0E1522] border border-[#1A2840] transition-colors cursor-pointer"
+                className="min-h-[40px] sm:min-h-0 px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-[#0E1522] border border-[#1A2840] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -651,7 +660,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 type="button"
                 onClick={handleConfirmModalAction}
                 disabled={isProcessingModal}
-                className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-white transition-all cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-0 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-white transition-all cursor-pointer ${
                   confirmModal === 'clear-all'
                     ? 'bg-rose-600 hover:bg-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.35)]'
                     : 'hover:brightness-110'

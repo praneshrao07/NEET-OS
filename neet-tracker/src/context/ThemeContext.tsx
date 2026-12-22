@@ -2,6 +2,10 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { ThemeId, ThemeConfig } from '../types/theme';
 import { THEMES } from '../types/theme';
 
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { StorageService, STORAGE_KEYS } from '../services/storage';
+import { isNativeCapacitor } from '../utils/platform';
+
 interface ThemeContextType {
   themeId: ThemeId;
   theme: ThemeConfig;
@@ -11,7 +15,7 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const THEME_STORAGE_KEY = 'neet_mock_tracker_theme_v1';
+const THEME_STORAGE_KEY = STORAGE_KEYS.THEME;
 
 export function applyThemeVariables(theme: ThemeConfig) {
   const root = document.documentElement;
@@ -25,6 +29,18 @@ export function applyThemeVariables(theme: ThemeConfig) {
   root.style.setProperty('--accent-rgb', theme.accentRgb);
   root.style.setProperty('--glow-rgb', theme.glowRgb);
   root.style.setProperty('--border-panel', theme.borderPanel);
+
+  // Sync mobile browser / WebView theme-color meta tag
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', theme.bgHeader);
+  }
+
+  // Sync native Android system bar style (light icons on dark luxury backgrounds)
+  if (isNativeCapacitor()) {
+    StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    StatusBar.setBackgroundColor({ color: theme.bgHeader }).catch(() => {});
+  }
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode; initialThemeId?: ThemeId }> = ({
@@ -35,9 +51,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode; initialThemeId
     if (initialThemeId && THEMES[initialThemeId]) {
       return initialThemeId;
     }
-    const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
-    if (saved && THEMES[saved]) {
-      return saved;
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
+      if (saved && THEMES[saved]) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage read errors during boot
     }
     return 'electric-blue';
   });
@@ -46,7 +66,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode; initialThemeId
 
   useEffect(() => {
     applyThemeVariables(activeTheme);
-    localStorage.setItem(THEME_STORAGE_KEY, themeId);
+    void StorageService.saveTheme(themeId);
   }, [themeId, activeTheme]);
 
   const handleSetTheme = (newId: ThemeId) => {

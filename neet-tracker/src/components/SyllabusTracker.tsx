@@ -202,7 +202,7 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
       {/* Toast Notification */}
       {toastState && (
         <div
-          className="fixed top-24 right-8 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border backdrop-blur-xl animate-bounce-once transition-all duration-300"
+          className="fixed mobile-toast-top left-3 right-3 sm:left-auto sm:right-8 sm:max-w-md z-50 flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-3 rounded-xl shadow-2xl border backdrop-blur-xl animate-bounce-once transition-all duration-300"
           style={{
             backgroundColor: `${theme.bgPanel}F2`,
             borderColor: `rgba(${theme.accentRgb}, 0.5)`,
@@ -210,18 +210,19 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
           }}
         >
           <div
-            className="w-2.5 h-2.5 rounded-full animate-ping"
+            className="w-2.5 h-2.5 rounded-full animate-ping shrink-0"
             style={{ backgroundColor: theme.accentPrimary }}
           ></div>
-          <span className="text-xs font-semibold text-white tracking-wide">{toastState.message}</span>
+          <span className="text-xs font-semibold text-white tracking-wide flex-1 min-w-0">{toastState.message}</span>
           {toastState.onUndo && (
             <button
+              type="button"
               onClick={async () => {
                 const undoFn = toastState.onUndo;
                 setToastState(null);
                 await undoFn?.();
               }}
-              className="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              className="min-h-[32px] md:min-h-0 px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors shrink-0"
               style={{
                 backgroundColor: `rgba(${theme.accentRgb}, 0.2)`,
                 color: theme.accentGlow,
@@ -232,8 +233,10 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             </button>
           )}
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => setToastState(null)}
-            className="text-slate-400 hover:text-white p-0.5 ml-1 transition-colors"
+            className="text-slate-400 hover:text-white p-1 transition-colors shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -241,12 +244,12 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
       )}
 
       {/* Scrollable Container */}
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 md:py-5 mobile-scroll-clearance space-y-4 sm:space-y-5 custom-scrollbar">
         {/* ============================================================== */}
         {/* 1. COMPACT TOP PACE INDICATOR BANNER (Specification 3.3) */}
         {/* ============================================================== */}
         <div
-          className="relative overflow-hidden rounded-xl p-3 px-5 border flex flex-wrap items-center justify-between gap-3 shadow-lg"
+          className="relative overflow-hidden rounded-xl p-3 sm:px-5 border flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shadow-lg"
           style={{
             background: `linear-gradient(90deg, rgba(${theme.accentRgb}, 0.12) 0%, rgba(${theme.accentRgb}, 0.04) 50%, rgba(${theme.accentRgb}, 0.12) 100%)`,
             borderColor: `rgba(${theme.accentRgb}, 0.35)`,
@@ -259,9 +262,9 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             style={{ backgroundColor: `rgba(${theme.accentRgb}, 0.15)` }}
           ></div>
 
-          <div className="flex items-center gap-3 relative z-10">
+          <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 relative z-10 min-w-0 flex-1">
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 sm:mt-0"
               style={{
                 backgroundColor: `rgba(${theme.accentRgb}, 0.2)`,
                 border: `1px solid rgba(${theme.accentRgb}, 0.4)`,
@@ -269,9 +272,9 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             >
               <Target className="w-4 h-4" style={{ color: theme.accentGlow }} />
             </div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <span className="text-xs font-heading font-extrabold uppercase tracking-wider text-white">
+            <div className="flex items-center gap-x-2.5 gap-y-1.5 flex-wrap min-w-0">
+              <label className="inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer">
+                <span className="text-[11px] sm:text-xs font-heading font-extrabold uppercase tracking-wider text-white">
                   Target:
                 </span>
                 <input
@@ -290,25 +293,25 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                     borderColor: `rgba(${theme.accentRgb}, 0.45)`,
                     color: theme.accentGlow,
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-[#090E17]/90 border text-xs font-mono font-bold focus:outline-none cursor-pointer transition-all hover:brightness-110"
+                  className="px-2 sm:px-2.5 py-1 rounded-lg bg-[#090E17]/90 border text-[11px] sm:text-xs font-mono font-bold focus:outline-none cursor-pointer transition-all hover:brightness-110"
                 />
               </label>
-              <span className="text-slate-500 font-mono text-xs">|</span>
-              <span className="text-xs font-mono font-bold text-white">
-                <span style={{ color: theme.accentGlow }}>{summary.daysRemaining}</span> Days Remaining
+              <span className="hidden sm:inline text-slate-500 font-mono text-xs">|</span>
+              <span className="text-[11px] sm:text-xs font-mono font-bold text-white">
+                <span style={{ color: theme.accentGlow }}>{summary.daysRemaining}</span> Days Left
               </span>
-              <span className="text-slate-500 font-mono text-xs">|</span>
-              <span className="text-xs font-mono text-slate-300">
-                Required Pace:{' '}
+              <span className="hidden sm:inline text-slate-500 font-mono text-xs">|</span>
+              <span className="text-[11px] sm:text-xs font-mono text-slate-300">
+                Pace:{' '}
                 <span className="font-bold text-white" style={{ color: theme.accentPrimary }}>
-                  {summary.requiredPaceWeekly} chapters/week
-                </span>{' '}
-                to finish on time
+                  {summary.requiredPaceWeekly} ch/wk
+                </span>
+                <span className="hidden sm:inline"> to finish on time</span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 relative z-10">
+          <div className="hidden sm:flex items-center gap-2 relative z-10">
             <span
               className="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold uppercase tracking-wider"
               style={{
@@ -325,18 +328,18 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
         {/* ============================================================== */}
         {/* 2. TOP SUMMARY BAR FOR SYLLABUS (Specification 6) */}
         {/* ============================================================== */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {/* Card 1: Overall Syllabus Progress Ring */}
           <div
-            className="p-4 rounded-2xl border relative overflow-hidden flex items-center gap-4 transition-all duration-300"
+            className="p-3 sm:p-4 rounded-2xl border relative overflow-hidden flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-2.5 sm:gap-4 transition-all duration-300"
             style={{
               backgroundColor: theme.bgPanel,
               borderColor: `rgba(${theme.accentRgb}, 0.22)`,
             }}
           >
             {/* Circular Progress Ring */}
-            <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
-              <svg className="w-20 h-20 transform -rotate-90">
+            <div className="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 flex items-center justify-center">
+              <svg className="w-16 h-16 sm:w-20 sm:h-20 transform -rotate-90" viewBox="0 0 80 80">
                 <circle
                   cx="40"
                   cy="40"
@@ -362,53 +365,54 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                 />
               </svg>
               <div className="absolute flex flex-col items-center justify-center text-center">
-                <span className="text-sm font-heading font-extrabold text-white tracking-tight">
+                <span className="text-xs sm:text-sm font-heading font-extrabold text-white tracking-tight">
                   {Math.round(summary.completionPercent)}%
                 </span>
-                <span className="text-[9px] text-[#8E9AAA] uppercase font-mono tracking-wider">DONE</span>
+                <span className="text-[8px] sm:text-[9px] text-[#8E9AAA] uppercase font-mono tracking-wider">DONE</span>
               </div>
             </div>
 
-            <div className="overflow-hidden">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA] block">
+            <div className="overflow-hidden min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA] block">
                 Total Syllabus
               </span>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-heading font-extrabold text-xl text-white">
+              <div className="flex items-baseline justify-center sm:justify-start gap-1 mt-0.5">
+                <span className="font-heading font-extrabold text-lg sm:text-xl text-white">
                   {summary.completedChapters}
                 </span>
-                <span className="text-xs text-slate-400 font-mono">/ {summary.totalChapters} ch</span>
+                <span className="text-[11px] sm:text-xs text-slate-400 font-mono">/ {summary.totalChapters} ch</span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1 truncate">
-                {summary.totalChapters - summary.completedChapters} chapters to study
+              <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1 truncate">
+                {summary.totalChapters - summary.completedChapters} left
               </p>
             </div>
           </div>
 
           {/* Card 2: Subject Progress Bars */}
           <div
-            className="p-4 rounded-2xl border relative overflow-hidden flex flex-col justify-between transition-all duration-300"
+            className="p-3 sm:p-4 rounded-2xl border relative overflow-hidden flex flex-col justify-between transition-all duration-300"
             style={{
               backgroundColor: theme.bgPanel,
               borderColor: `rgba(${theme.accentRgb}, 0.22)`,
             }}
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA]">
-                Subject Breakdown
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA] truncate">
+                Subjects
               </span>
-              <span className="text-[10px] font-mono text-slate-400">Completion</span>
+              <span className="hidden sm:inline text-[10px] font-mono text-slate-400">Completion</span>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5 sm:space-y-2">
               {/* Physics */}
               <div>
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-medium text-cyan-400 flex items-center gap-1.5 text-[11px]">
-                    <Atom className="w-3 h-3" /> Physics
+                <div className="flex items-center justify-between text-xs mb-0.5 sm:mb-1 gap-1">
+                  <span className="font-medium text-cyan-400 flex items-center gap-1 text-[10px] sm:text-[11px] truncate">
+                    <Atom className="w-3 h-3 shrink-0" />
+                    <span>Phy<span className="hidden sm:inline">sics</span></span>
                   </span>
-                  <span className="font-mono text-[11px] text-slate-300">
-                    <strong className="text-white">{summary.physics.completed}</strong> / {summary.physics.total} Done
+                  <span className="font-mono text-[10px] sm:text-[11px] text-slate-300 whitespace-nowrap">
+                    <strong className="text-white">{summary.physics.completed}</strong>/{summary.physics.total}
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
@@ -423,12 +427,13 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
 
               {/* Chemistry */}
               <div>
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-medium text-amber-400 flex items-center gap-1.5 text-[11px]">
-                    <FlaskConical className="w-3 h-3" /> Chemistry
+                <div className="flex items-center justify-between text-xs mb-0.5 sm:mb-1 gap-1">
+                  <span className="font-medium text-amber-400 flex items-center gap-1 text-[10px] sm:text-[11px] truncate">
+                    <FlaskConical className="w-3 h-3 shrink-0" />
+                    <span>Chem<span className="hidden sm:inline">istry</span></span>
                   </span>
-                  <span className="font-mono text-[11px] text-slate-300">
-                    <strong className="text-white">{summary.chemistry.completed}</strong> / {summary.chemistry.total} Done
+                  <span className="font-mono text-[10px] sm:text-[11px] text-slate-300 whitespace-nowrap">
+                    <strong className="text-white">{summary.chemistry.completed}</strong>/{summary.chemistry.total}
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
@@ -443,12 +448,13 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
 
               {/* Biology */}
               <div>
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-medium text-emerald-400 flex items-center gap-1.5 text-[11px]">
-                    <Dna className="w-3 h-3" /> Biology
+                <div className="flex items-center justify-between text-xs mb-0.5 sm:mb-1 gap-1">
+                  <span className="font-medium text-emerald-400 flex items-center gap-1 text-[10px] sm:text-[11px] truncate">
+                    <Dna className="w-3 h-3 shrink-0" />
+                    <span>Bio<span className="hidden sm:inline">logy</span></span>
                   </span>
-                  <span className="font-mono text-[11px] text-slate-300">
-                    <strong className="text-white">{summary.biology.completed}</strong> / {summary.biology.total} Done
+                  <span className="font-mono text-[10px] sm:text-[11px] text-slate-300 whitespace-nowrap">
+                    <strong className="text-white">{summary.biology.completed}</strong>/{summary.biology.total}
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
@@ -465,20 +471,20 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
 
           {/* Card 3: Total Questions Solved */}
           <div
-            className="p-4 rounded-2xl border relative overflow-hidden flex flex-col justify-between transition-all duration-300"
+            className="p-3 sm:p-4 rounded-2xl border relative overflow-hidden flex flex-col justify-between transition-all duration-300"
             style={{
               backgroundColor: theme.bgPanel,
               borderColor: `rgba(${theme.accentRgb}, 0.22)`,
             }}
           >
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" style={{ color: theme.accentPrimary }} />
-                  Practice Questions
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA] flex items-center gap-1 truncate">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accentPrimary }} />
+                  <span>Questions</span>
                 </span>
                 <span
-                  className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold"
+                  className="hidden sm:inline px-1.5 py-0.5 rounded text-[10px] font-mono font-bold"
                   style={{
                     backgroundColor: `rgba(${theme.accentRgb}, 0.15)`,
                     color: theme.accentPrimary,
@@ -488,29 +494,35 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-1.5 mt-1">
-                <span className="font-heading font-extrabold text-2xl text-white tracking-tight">
+              <div className="flex items-baseline gap-1 mt-1 flex-wrap">
+                <span className="font-heading font-extrabold text-xl sm:text-2xl text-white tracking-tight">
                   {summary.totalQuestionsSolved.toLocaleString()}
                 </span>
-                <span className="text-xs font-bold" style={{ color: theme.accentGlow }}>
+                <span className="text-[10px] sm:text-xs font-bold" style={{ color: theme.accentGlow }}>
                   Solved
                 </span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-              <span className="text-cyan-300">P: {summary.physics.questions}</span>
-              <span className="text-slate-600">•</span>
-              <span className="text-amber-300">C: {summary.chemistry.questions}</span>
-              <span className="text-slate-600">•</span>
-              <span className="text-emerald-300">B: {summary.biology.questions}</span>
+            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 font-mono">
+              <span className="text-cyan-300">P:{summary.physics.questions}</span>
+              <span className="text-amber-300">C:{summary.chemistry.questions}</span>
+              <span className="text-emerald-300">B:{summary.biology.questions}</span>
             </div>
           </div>
 
           {/* Card 4: Due for Active Recall (Quick filter toggle) */}
           <div
             onClick={() => setStatusFilter(statusFilter === 'due' ? 'all' : 'due')}
-            className={`p-4 rounded-2xl border relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all duration-300 group ${
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setStatusFilter(statusFilter === 'due' ? 'all' : 'due');
+              }
+            }}
+            className={`p-3 sm:p-4 rounded-2xl border relative overflow-hidden flex flex-col justify-between cursor-pointer transition-all duration-300 group ${
               statusFilter === 'due' ? 'ring-2' : ''
             }`}
             style={{
@@ -526,14 +538,15 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             }}
           >
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA] flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" style={{ color: theme.accentGlow }} />
-                  Due for Active Recall
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#8E9AAA] flex items-center gap-1 truncate">
+                  <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accentGlow }} />
+                  <span className="sm:hidden">Recall Due</span>
+                  <span className="hidden sm:inline">Due for Active Recall</span>
                 </span>
                 {statusFilter === 'due' && (
                   <span
-                    className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase"
+                    className="hidden sm:inline px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase"
                     style={{
                       backgroundColor: theme.accentPrimary,
                       color: '#05070B',
@@ -544,33 +557,33 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                 )}
               </div>
 
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
                 <span
-                  className="font-heading font-extrabold text-2xl tracking-tight transition-transform group-hover:scale-105 inline-block"
+                  className="font-heading font-extrabold text-xl sm:text-2xl tracking-tight transition-transform group-hover:scale-105 inline-block"
                   style={{ color: summary.dueTodayCount > 0 ? theme.accentGlow : '#FFFFFF' }}
                 >
                   {summary.dueTodayCount}
                 </span>
                 <span
-                  className="text-xs font-bold"
+                  className="text-[10px] sm:text-xs font-bold"
                   style={{ color: summary.dueTodayCount > 0 ? theme.accentPrimary : '#8E9AAA' }}
                 >
                   Due Today
                 </span>
                 {summary.overdueCount > 0 && (
-                  <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-red-500/20 text-red-400 border border-red-500/40 animate-pulse">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-red-500/20 text-red-400 border border-red-500/40 animate-pulse">
                     {summary.overdueCount} Overdue
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
-                {statusFilter === 'due' ? 'Click to show all' : 'Click to filter due only'}
+            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1">
+              <span className="text-[10px] sm:text-[11px] text-slate-400 truncate">
+                {statusFilter === 'due' ? 'Show all' : 'Tap to filter'}
               </span>
               <span
-                className="text-xs font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform"
+                className="text-[10px] sm:text-xs font-semibold flex items-center gap-0.5 sm:gap-1 shrink-0"
                 style={{ color: theme.accentPrimary }}
               >
                 Filter <TrendingUp className="w-3 h-3" />
@@ -582,12 +595,13 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
         {/* ============================================================== */}
         {/* 3. SUBJECT TABS & CONTROLS */}
         {/* ============================================================== */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-1 sm:pt-2">
           {/* Subject Switcher Tabs */}
-          <div className="flex items-center p-1 rounded-xl bg-[#090E17] border border-[#141E2F] shrink-0">
+          <div className="grid grid-cols-3 sm:flex items-center p-1 rounded-xl bg-[#090E17] border border-[#141E2F] shrink-0">
             <button
+              type="button"
               onClick={() => setActiveSubject('physics')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-xs transition-all duration-200 cursor-pointer ${
+              className={`flex items-center justify-center gap-1 sm:gap-2 min-h-[40px] sm:min-h-0 px-2 sm:px-4 py-2 rounded-lg font-medium text-[11px] sm:text-xs transition-all duration-200 cursor-pointer ${
                 activeSubject === 'physics'
                   ? 'text-white font-bold shadow-md'
                   : 'text-slate-400 hover:text-white'
@@ -599,19 +613,20 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                       color: theme.accentGlow,
                       border: `1px solid rgba(${theme.accentRgb}, 0.4)`,
                     }
-                  : undefined
+                  : { border: '1px solid transparent' }
               }
             >
-              <Atom className="w-3.5 h-3.5 text-cyan-400" />
+              <Atom className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <span>Physics</span>
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-800 text-slate-300">
+              <span className="hidden sm:inline px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-800 text-slate-300">
                 {summary.physics.completed}/{summary.physics.total}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveSubject('chemistry')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-xs transition-all duration-200 cursor-pointer ${
+              className={`flex items-center justify-center gap-1 sm:gap-2 min-h-[40px] sm:min-h-0 px-2 sm:px-4 py-2 rounded-lg font-medium text-[11px] sm:text-xs transition-all duration-200 cursor-pointer ${
                 activeSubject === 'chemistry'
                   ? 'text-white font-bold shadow-md'
                   : 'text-slate-400 hover:text-white'
@@ -623,19 +638,20 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                       color: theme.accentGlow,
                       border: `1px solid rgba(${theme.accentRgb}, 0.4)`,
                     }
-                  : undefined
+                  : { border: '1px solid transparent' }
               }
             >
-              <FlaskConical className="w-3.5 h-3.5 text-amber-400" />
-              <span>Chemistry</span>
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-800 text-slate-300">
+              <FlaskConical className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>Chem<span className="hidden sm:inline">istry</span></span>
+              <span className="hidden sm:inline px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-800 text-slate-300">
                 {summary.chemistry.completed}/{summary.chemistry.total}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveSubject('biology')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-xs transition-all duration-200 cursor-pointer ${
+              className={`flex items-center justify-center gap-1 sm:gap-2 min-h-[40px] sm:min-h-0 px-2 sm:px-4 py-2 rounded-lg font-medium text-[11px] sm:text-xs transition-all duration-200 cursor-pointer ${
                 activeSubject === 'biology'
                   ? 'text-white font-bold shadow-md'
                   : 'text-slate-400 hover:text-white'
@@ -647,36 +663,38 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
                       color: theme.accentGlow,
                       border: `1px solid rgba(${theme.accentRgb}, 0.4)`,
                     }
-                  : undefined
+                  : { border: '1px solid transparent' }
               }
             >
-              <Dna className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Biology</span>
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-800 text-slate-300">
+              <Dna className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>Bio<span className="hidden sm:inline">logy</span></span>
+              <span className="hidden sm:inline px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-800 text-slate-300">
                 {summary.biology.completed}/{summary.biology.total}
               </span>
             </button>
           </div>
 
           {/* Search Bar & Filter dropdown */}
-          <div className="flex items-center gap-3 flex-1 sm:max-w-md ml-auto">
+          <div className="flex items-center gap-2 sm:gap-3 w-full sm:flex-1 sm:max-w-md sm:ml-auto">
             {/* Search Input */}
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder={`Search ${activeSubject} chapters...`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#090E17] border border-[#141E2F] focus:border-[#00A8FF]/50 rounded-xl pl-9 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-all"
+                className="w-full min-h-[40px] sm:min-h-0 bg-[#090E17] border border-[#141E2F] focus:border-[#00A8FF]/50 rounded-xl pl-9 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-all"
                 style={{
                   borderColor: searchQuery ? `rgba(${theme.accentRgb}, 0.5)` : undefined,
                 }}
               />
               {searchQuery && (
                 <button
+                  type="button"
+                  aria-label="Clear search"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -686,8 +704,9 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             {/* Filter Dropdown */}
             <select
               value={statusFilter}
+              aria-label="Filter chapters by status"
               onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-              className="bg-[#090E17] border border-[#141E2F] rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none cursor-pointer"
+              className="min-h-[40px] sm:min-h-0 bg-[#090E17] border border-[#141E2F] rounded-xl px-2.5 sm:px-3 py-2 text-xs text-slate-300 focus:outline-none cursor-pointer shrink-0"
             >
               <option value="all">All Statuses</option>
               <option value="due">Due / Overdue</option>
@@ -699,7 +718,7 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
         </div>
 
         {/* ============================================================== */}
-        {/* 4. CHAPTER TABLE (Specification 5) */}
+        {/* 4. CHAPTER LIST: Card-Stacked on Mobile (< 768px), Table on md+ */}
         {/* ============================================================== */}
         <div
           className="rounded-2xl border overflow-hidden shadow-xl"
@@ -708,7 +727,226 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
             borderColor: `rgba(${theme.accentRgb}, 0.2)`,
           }}
         >
-          <div className="overflow-x-auto">
+          {/* Mobile Card-Stacked Layout */}
+          <div className="md:hidden divide-y divide-[#141E2F]/80">
+            {filteredChapters.length === 0 ? (
+              <div className="py-12 px-4 text-center text-slate-500">
+                <div className="flex flex-col items-center justify-center gap-2">
+                  <Search className="w-6 h-6 text-slate-600" />
+                  <p className="text-sm font-medium text-slate-400">No chapters found</p>
+                  <p className="text-xs text-slate-600">
+                    Try adjusting your search query or status filter.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              filteredChapters.map((chapter) => {
+                const dueInfo = getChapterDueStatus(chapter);
+                const isDueToday = dueInfo.status === 'due-today';
+                const isOverdue = dueInfo.status === 'overdue';
+                const revisionCount = chapter.revisionCount || 0;
+                const isChapterClean =
+                  chapter.status === 'Not Started' &&
+                  (chapter.questionsSolved || 0) === 0 &&
+                  revisionCount === 0 &&
+                  !chapter.nextRevisionDue;
+
+                return (
+                  <article
+                    key={chapter.id}
+                    className={`p-3.5 space-y-3 transition-colors ${
+                      isDueToday
+                        ? 'bg-blue-500/[0.05]'
+                        : isOverdue
+                        ? 'bg-red-500/[0.05]'
+                        : ''
+                    }`}
+                  >
+                    {/* Header: Number + Chapter Name + Revision Badge */}
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <span className="font-mono text-[11px] text-slate-500 pt-0.5 shrink-0">
+                          #{String(chapter.chapterNumber).padStart(2, '0')}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="font-medium text-slate-100 text-sm leading-snug break-words flex items-center gap-1.5 flex-wrap">
+                            <span>{chapter.name}</span>
+                            {chapter.status === 'Completed' && (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                            )}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold tracking-wider shrink-0 ${
+                          revisionCount === 0
+                            ? 'bg-slate-800/80 text-slate-400 border border-slate-700/60'
+                            : revisionCount === 1
+                            ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'
+                            : revisionCount === 2
+                            ? 'bg-purple-500/15 text-purple-300 border border-purple-500/40'
+                            : revisionCount === 3
+                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50'
+                        }`}
+                      >
+                        R{revisionCount}
+                      </span>
+                    </div>
+
+                    {/* Status + Next Active Recall Due */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative flex-1 min-w-[140px]">
+                        <select
+                          value={chapter.status}
+                          aria-label={`Status for ${chapter.name}`}
+                          onChange={(e) =>
+                            handleStatusChange(chapter, e.target.value as ChapterStatus)
+                          }
+                          className={`w-full min-h-[40px] appearance-none px-3 py-1.5 pr-8 rounded-xl font-medium text-xs border transition-all cursor-pointer focus:outline-none ${
+                            chapter.status === 'Completed'
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                              : chapter.status === 'In Progress'
+                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                              : 'bg-slate-800/50 border-slate-700/50 text-slate-400'
+                          }`}
+                        >
+                          <option value="Not Started" className="bg-[#0B1018] text-slate-300">
+                            Not Started
+                          </option>
+                          <option value="In Progress" className="bg-[#0B1018] text-amber-300">
+                            In Progress
+                          </option>
+                          <option value="Completed" className="bg-[#0B1018] text-emerald-300">
+                            Completed
+                          </option>
+                        </select>
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">
+                          ▼
+                        </span>
+                      </div>
+
+                      {isDueToday ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold tracking-wide animate-pulse"
+                          style={{
+                            backgroundColor: `rgba(${theme.accentRgb}, 0.18)`,
+                            color: theme.accentGlow,
+                            border: `1px solid rgba(${theme.accentRgb}, 0.5)`,
+                          }}
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: theme.accentGlow }}
+                          ></span>
+                          {dueInfo.label}
+                        </span>
+                      ) : isOverdue ? (
+                        <span className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-500/15 text-red-400 border border-red-500/40">
+                          <AlertCircle className="w-3 h-3 text-red-400" />
+                          {dueInfo.label}
+                        </span>
+                      ) : dueInfo.status === 'in-future' ? (
+                        <span className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-medium text-slate-300 bg-slate-800/60 border border-slate-700/50">
+                          <Calendar className="w-3 h-3 text-slate-400" />
+                          {dueInfo.label}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {/* Questions Row: Direct Input + Thumb-Friendly +10 / +25 */}
+                    <div className="flex items-center gap-2">
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 shrink-0">
+                        Qs:
+                      </label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        aria-label={`Questions solved for ${chapter.name}`}
+                        value={chapter.questionsSolved || 0}
+                        onChange={(e) =>
+                          handleQuestionsChange(chapter, parseInt(e.target.value, 10))
+                        }
+                        className="w-20 min-h-[40px] px-2.5 py-1 text-center font-mono font-bold text-xs bg-[#090E17] border border-slate-700/60 rounded-xl text-white focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleQuickAddQuestions(chapter, 10)}
+                        className="flex-1 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold border transition-all active:scale-95 cursor-pointer"
+                        style={{
+                          backgroundColor: `rgba(${theme.accentRgb}, 0.12)`,
+                          borderColor: `rgba(${theme.accentRgb}, 0.3)`,
+                          color: theme.accentGlow,
+                        }}
+                      >
+                        +10
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickAddQuestions(chapter, 25)}
+                        className="flex-1 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-mono font-bold border transition-all active:scale-95 cursor-pointer"
+                        style={{
+                          backgroundColor: `rgba(${theme.accentRgb}, 0.18)`,
+                          borderColor: `rgba(${theme.accentRgb}, 0.4)`,
+                          color: theme.accentPrimary,
+                        }}
+                      >
+                        +25
+                      </button>
+                    </div>
+
+                    {/* Actions Row: Undo (↶) + "+ Log Revision" + Reset Chapter */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleUndoRevisionClick(chapter)}
+                        disabled={revisionCount === 0}
+                        aria-label={`Undo revision for ${chapter.name}`}
+                        className="inline-flex items-center justify-center min-h-[42px] min-w-[44px] px-3 rounded-xl text-xs font-bold border border-slate-700/60 bg-[#090E17] text-slate-300 disabled:opacity-35 disabled:cursor-not-allowed active:scale-95 transition-all cursor-pointer"
+                      >
+                        <Undo2 className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleLogRevisionClick(chapter)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl font-bold text-xs uppercase tracking-wider text-white transition-all active:scale-95 cursor-pointer shadow-md"
+                        style={{
+                          background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
+                          boxShadow: isDueToday
+                            ? `0 0 15px rgba(${theme.accentRgb}, 0.5)`
+                            : undefined,
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>+ Log Revision</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleResetChapterClick(chapter)}
+                        disabled={isChapterClean}
+                        aria-label={`Reset chapter ${chapter.name}`}
+                        className="inline-flex items-center justify-center min-h-[42px] min-w-[44px] rounded-xl text-slate-400 border border-slate-700/60 bg-[#090E17] hover:text-rose-400 disabled:opacity-25 disabled:cursor-not-allowed active:scale-95 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Chapter Table (unchanged on >= 768px) */}
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Syllabus chapters table"
+            className="hidden md:block overflow-x-auto"
+          >
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#141E2F] bg-[#070B12]/80 text-[#8E9AAA] text-[11px] font-semibold uppercase tracking-wider select-none">
@@ -967,12 +1205,12 @@ export const SyllabusTracker: React.FC<SyllabusTrackerProps> = ({
           </div>
 
           {/* Table Footer info */}
-          <div className="p-3 px-5 border-t border-[#141E2F] bg-[#070B12]/80 flex items-center justify-between text-xs text-slate-500">
+          <div className="p-3 px-4 sm:px-5 border-t border-[#141E2F] bg-[#070B12]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs text-slate-500">
             <span>
               Showing {filteredChapters.length} of {subjectChapters.length} {activeSubject} chapters
             </span>
-            <span className="font-mono text-[11px]">
-              Next revision milestone intervals: R1: +3d | R2: +7d | R3: +15d | R4+: +30d
+            <span className="font-mono text-[10px] sm:text-[11px]">
+              Intervals: R1: +3d | R2: +7d | R3: +15d | R4+: +30d
             </span>
           </div>
         </div>
