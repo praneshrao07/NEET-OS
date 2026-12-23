@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Settings as SettingsIcon,
   Save,
@@ -15,17 +15,33 @@ import {
   Check,
   AlertTriangle,
   Calendar,
-  X
+  X,
+  Cloud,
+  CloudOff,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  Link2,
+  Unlink,
+  ArrowUpCircle,
+  ArrowDownCircle,
 } from 'lucide-react';
-import type { AppSettings, MockTest } from '../types';
+import type { AppSettings, MockTest, SyncState } from '../types';
 import type { ThemeId } from '../types/theme';
 import { INITIAL_MOCK_TESTS } from '../data/seedData';
 import { useTheme } from '../context/ThemeContext';
 import { getDefaultSyllabusTargetDate } from '../utils/spacedRepetition';
+import { formatLastSynced, truncateGistId } from '../utils/gistSync';
 
 interface SettingsProps {
   settings: AppSettings;
   mocks: MockTest[];
+  syncState?: SyncState;
+  onConnectSync?: (token: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
+  onDisconnectSync?: () => Promise<void>;
+  onSyncNow?: () => Promise<void>;
+  onForcePush?: () => Promise<{ ok: boolean; error?: string }>;
+  onForcePull?: () => Promise<{ ok: boolean; error?: string }>;
   onSaveSettings: (settings: AppSettings) => void;
   onExportJSON: () => void;
   onImportJSON: () => void;
@@ -35,11 +51,26 @@ interface SettingsProps {
   onResetSyllabus?: () => Promise<void>;
 }
 
+type ConfirmModalKind =
+  | 'clear-all'
+  | 'load-samples'
+  | 'reset-syllabus'
+  | 'force-push'
+  | 'force-pull'
+  | 'disconnect-sync'
+  | null;
+
 const EXAM_YEAR_OPTIONS = [2026, 2027, 2028, 2029, 2030];
 
 export const Settings: React.FC<SettingsProps> = ({
   settings,
   mocks,
+  syncState,
+  onConnectSync,
+  onDisconnectSync,
+  onSyncNow,
+  onForcePush,
+  onForcePull,
   onSaveSettings,
   onExportJSON,
   onImportJSON,
@@ -58,9 +89,19 @@ export const Settings: React.FC<SettingsProps> = ({
     settings.syllabusTargetDate || getDefaultSyllabusTargetDate()
   );
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [confirmModal, setConfirmModal] = useState<'clear-all' | 'load-samples' | 'reset-syllabus' | null>(null);
+  const [confirmModal, setConfirmModal] = useState<ConfirmModalKind>(null);
   const [isProcessingModal, setIsProcessingModal] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  // Cloud Sync UI state (PAT is kept only in ephemeral state until connected & cleared)
+  const [tokenInput, setTokenInput] = useState('');
+  const [showToken, setShowToken] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [syncLocalError, setSyncLocalError] = useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = useState(false);
+
+  const isSyncConnected = Boolean(syncState?.isConnected);
+  const isSyncBusy = isConnecting || syncState?.status === 'syncing';
 
   const showActionFeedback = (msg: string) => {
     setActionFeedback(msg);
@@ -68,6 +109,25 @@ export const Settings: React.FC<SettingsProps> = ({
       setActionFeedback((curr) => (curr === msg ? null : curr));
     }, 3200);
   };
+
+  const showSyncNotice = (msg: string) => {
+    setSyncLocalError(null);
+    setSyncNotice(msg);
+    setTimeout(() => {
+      setSyncNotice((curr) => (curr === msg ? null : curr));
+    }, 4000);
+  };
+
+  useEffect(() => {
+    if (!confirmModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isProcessingModal) {
+        setConfirmModal(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmModal, isProcessingModal]);
 
   const handleSelectTheme = (newThemeId: ThemeId) => {
     setTheme(newThemeId);
@@ -113,6 +173,37 @@ export const Settings: React.FC<SettingsProps> = ({
     setTimeout(() => setSaveSuccess(false), 2500);
   };
 
+  const handleConnectSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onConnectSync) return;
+    const trimmed = tokenInput.trim();
+    if (!trimmed) {
+      setSyncLocalError('Please enter a GitHub Personal Access Token with the "gist" scope.');
+      return;
+    }
+    setIsConnecting(true);
+    setSyncLocalError(null);
+    setSyncNotice(null);
+    try {
+      const res = await onConnectSync(trimmed);
+      if (res.ok) {
+        setTokenInput('');
+        setShowToken(false);
+        showSyncNotice(res.message || 'Connected and synced to your private GitHub Gist.');
+      } else {
+        setSyncLocalError(res.error || 'Could not connect to GitHub Gist.');
+      }
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const handleManualSyncClick = async () => {
+    if (!onSyncNow || isSyncBusy) return;
+    setSyncLocalError(null);
+    await onSyncNow();
+  };
+
   const handleConfirmModalAction = async () => {
     if (!confirmModal) return;
     setIsProcessingModal(true);
@@ -126,6 +217,25 @@ export const Settings: React.FC<SettingsProps> = ({
       } else if (confirmModal === 'reset-syllabus') {
         await onResetSyllabus?.();
         showActionFeedback('All 73 syllabus chapters reset to Not Started.');
+      } else if (confirmModal === 'force-push') {
+        const res = await onForcePush?.();
+        if (res?.ok) {
+          showSyncNotice('Cloud Gist overwritten with your local device data.');
+        } else {
+          setSyncLocalError(res?.error || 'Force push failed. Local data is safe.');
+        }
+      } else if (confirmModal === 'force-pull') {
+        const res = await onForcePull?.();
+        if (res?.ok) {
+          showSyncNotice('Local device updated from your private GitHub Gist.');
+        } else {
+          setSyncLocalError(res?.error || 'Force pull failed. Local data was not changed.');
+        }
+      } else if (confirmModal === 'disconnect-sync') {
+        await onDisconnectSync?.();
+        setTokenInput('');
+        setShowToken(false);
+        showSyncNotice('Cloud Sync disconnected. Your local data remains intact.');
       }
       setConfirmModal(null);
     } finally {
@@ -566,6 +676,232 @@ export const Settings: React.FC<SettingsProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Cloud Sync (Private GitHub Gist) Card */}
+          <div className="card-panel p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <h3 className="font-heading font-bold text-sm text-white flex items-center gap-2">
+                {syncState?.status === 'pending' ? (
+                  <CloudOff className="w-4 h-4 text-amber-400" />
+                ) : syncState?.status === 'error' ? (
+                  <AlertCircle className="w-4 h-4 text-rose-400" />
+                ) : (
+                  <Cloud
+                    className="w-4 h-4"
+                    style={{
+                      color:
+                        syncState?.status === 'synced'
+                          ? '#34D399'
+                          : theme.accentPrimary,
+                    }}
+                  />
+                )}
+                Cloud Sync (GitHub Gist)
+              </h3>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${
+                  syncState?.status === 'synced'
+                    ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                    : syncState?.status === 'syncing'
+                    ? 'bg-[#0E1522] border-slate-600 text-slate-200'
+                    : syncState?.status === 'pending'
+                    ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+                    : syncState?.status === 'error'
+                    ? 'bg-rose-500/10 border-rose-500/40 text-rose-300'
+                    : 'bg-[#0E1522] border-[#1A2840] text-slate-400'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    syncState?.status === 'synced'
+                      ? 'bg-emerald-400'
+                      : syncState?.status === 'syncing'
+                      ? 'bg-sky-400 animate-pulse'
+                      : syncState?.status === 'pending'
+                      ? 'bg-amber-400'
+                      : syncState?.status === 'error'
+                      ? 'bg-rose-400'
+                      : 'bg-slate-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                {syncState?.status === 'synced'
+                  ? 'Synced'
+                  : syncState?.status === 'syncing'
+                  ? 'Syncing...'
+                  : syncState?.status === 'pending'
+                  ? 'Offline / Pending'
+                  : syncState?.status === 'error'
+                  ? 'Sync Error'
+                  : 'Not Connected'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mb-4">
+              Free, offline-first two-way sync between Windows &amp; Android using a private secret GitHub Gist.
+            </p>
+
+            {!isSyncConnected ? (
+              <form onSubmit={handleConnectSubmit} className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="github-pat-input"
+                    className="block text-xs font-semibold text-slate-300 mb-1.5"
+                  >
+                    GitHub Personal Access Token (<code className="font-mono text-[11px] text-slate-200">gist</code> scope)
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      id="github-pat-input"
+                      type={showToken ? 'text' : 'password'}
+                      value={tokenInput}
+                      onChange={(e) => {
+                        setTokenInput(e.target.value);
+                        if (syncLocalError) setSyncLocalError(null);
+                      }}
+                      placeholder="ghp_... or github_pat_..."
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      aria-describedby="github-pat-hint"
+                      disabled={isConnecting}
+                      className="w-full min-h-[42px] sm:min-h-0 pl-3.5 pr-11 py-2.5 rounded-xl bg-[#0E1522] border border-[#1A2840] focus:border-slate-500 font-mono text-xs text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowToken((prev) => !prev)}
+                      aria-pressed={showToken}
+                      aria-label={showToken ? 'Hide token' : 'Show token'}
+                      className="absolute right-1.5 min-h-[34px] min-w-[34px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                    >
+                      {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p id="github-pat-hint" className="text-[11px] text-[#8E9AAA] mt-1.5">
+                    Stored only on this device (excluded from JSON backups). Auto-discovers or creates your secret <code className="font-mono text-slate-300">neet-os-sync.json</code> gist.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isConnecting || !tokenInput.trim()}
+                  className="flex items-center justify-center gap-2 min-h-[42px] sm:min-h-0 w-full sm:w-auto px-4 py-2.5 rounded-xl text-white text-xs font-bold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{
+                    background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
+                    boxShadow: `0 0 15px rgba(${theme.accentRgb}, 0.35)`,
+                  }}
+                >
+                  {isConnecting ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Link2 className="w-4 h-4 stroke-[2.25]" />
+                  )}
+                  <span>{isConnecting ? 'Connecting...' : 'Connect & Sync'}</span>
+                </button>
+              </form>
+            ) : (
+              <div className="space-y-3.5">
+                {/* Metadata Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-xl bg-[#090F1A] border border-[#1A2840]">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">
+                      Last Synced
+                    </span>
+                    <span className="text-xs font-mono font-bold text-white mt-0.5 block">
+                      {formatLastSynced(syncState?.lastSyncedAt)}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#090F1A] border border-[#1A2840]">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">
+                      Linked Secret Gist ID
+                    </span>
+                    <span
+                      className="text-xs font-mono font-bold mt-0.5 block truncate"
+                      style={{ color: theme.accentGlow }}
+                      title="Truncated private GitHub Gist identifier"
+                    >
+                      {truncateGistId(syncState?.gistId)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Primary Controls */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleManualSyncClick}
+                    disabled={isSyncBusy}
+                    className="flex items-center justify-center gap-2 min-h-[42px] sm:min-h-0 px-4 py-2 rounded-xl text-white text-xs font-bold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                    style={{
+                      background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
+                      boxShadow: `0 0 14px rgba(${theme.accentRgb}, 0.3)`,
+                    }}
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncBusy ? 'animate-spin' : ''}`} />
+                    <span>{isSyncBusy ? 'Syncing...' : 'Sync Now'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setConfirmModal('disconnect-sync')}
+                    disabled={isSyncBusy}
+                    className="flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-rose-500/50 text-xs font-semibold text-slate-300 hover:text-rose-300 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <Unlink className="w-3.5 h-3.5" />
+                    <span>Disconnect</span>
+                  </button>
+                </div>
+
+                {/* Advanced Safety Controls */}
+                <div className="pt-3 border-t border-[#141F32]">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-2">
+                    Advanced Safety Controls
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmModal('force-push')}
+                      disabled={isSyncBusy}
+                      className="flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-amber-500/55 text-xs font-semibold text-slate-200 hover:text-amber-200 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <ArrowUpCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Force Push Local → Cloud</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmModal('force-pull')}
+                      disabled={isSyncBusy}
+                      className="flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-0 px-3 py-2 rounded-xl bg-[#0E1522] border border-[#1A2840] hover:border-cyan-500/55 text-xs font-semibold text-slate-200 hover:text-cyan-200 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <ArrowDownCircle className="w-4 h-4 text-cyan-400 shrink-0" />
+                      <span>Force Pull Cloud → Local</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Inline status / error feedback */}
+            {syncNotice && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-3 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300 flex items-start gap-2"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <span>{syncNotice}</span>
+              </div>
+            )}
+            {(syncLocalError || (syncState?.status === 'error' && syncState?.lastError)) && (
+              <div
+                role="alert"
+                className="mt-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-[11px] text-rose-300 flex items-start gap-2"
+              >
+                <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <span>{syncLocalError || syncState?.lastError}</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -573,14 +909,17 @@ export const Settings: React.FC<SettingsProps> = ({
       {confirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-confirm-title"
             className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#080D16] p-5 sm:p-6 space-y-4 shadow-2xl"
             style={{
               border:
-                confirmModal === 'clear-all'
+                confirmModal === 'clear-all' || confirmModal === 'disconnect-sync'
                   ? '1px solid rgba(244, 63, 94, 0.45)'
                   : `1px solid rgba(${theme.accentRgb}, 0.4)`,
               boxShadow:
-                confirmModal === 'clear-all'
+                confirmModal === 'clear-all' || confirmModal === 'disconnect-sync'
                   ? '0 0 35px rgba(244, 63, 94, 0.2)'
                   : `0 0 35px rgba(${theme.accentRgb}, 0.25)`,
             }}
@@ -589,7 +928,7 @@ export const Settings: React.FC<SettingsProps> = ({
               <div className="flex items-center gap-3">
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    confirmModal === 'clear-all'
+                    confirmModal === 'clear-all' || confirmModal === 'disconnect-sync'
                       ? 'bg-rose-500/15 border border-rose-500/40 text-rose-400'
                       : 'bg-amber-500/15 border border-amber-500/40 text-amber-400'
                   }`}
@@ -597,19 +936,31 @@ export const Settings: React.FC<SettingsProps> = ({
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-heading font-bold text-base text-white">
+                  <h4 id="settings-confirm-title" className="font-heading font-bold text-base text-white">
                     {confirmModal === 'clear-all'
                       ? 'Clear All Data & Reset to Zero?'
                       : confirmModal === 'load-samples'
                       ? 'Load 18 Sample Mock Tests?'
-                      : 'Reset All 73 Syllabus Chapters?'}
+                      : confirmModal === 'reset-syllabus'
+                      ? 'Reset All 73 Syllabus Chapters?'
+                      : confirmModal === 'force-push'
+                      ? 'Force Push Local → Cloud?'
+                      : confirmModal === 'force-pull'
+                      ? 'Force Pull Cloud → Local?'
+                      : 'Disconnect Cloud Sync?'}
                   </h4>
                   <p className="text-xs text-slate-400 mt-0.5">
                     {confirmModal === 'clear-all'
                       ? 'This action permanently wipes your tracking records.'
                       : confirmModal === 'load-samples'
                       ? 'Optional demonstration data for testing analytics.'
-                      : 'Clears progress across Physics, Chemistry & Biology.'}
+                      : confirmModal === 'reset-syllabus'
+                      ? 'Clears progress across Physics, Chemistry & Biology.'
+                      : confirmModal === 'force-push'
+                      ? 'Overwrites your private GitHub Gist without merging.'
+                      : confirmModal === 'force-pull'
+                      ? 'Replaces this device’s data with the cloud snapshot.'
+                      : 'Removes your stored token and Gist link from this device.'}
                   </p>
                 </div>
               </div>
@@ -647,6 +998,24 @@ export const Settings: React.FC<SettingsProps> = ({
               </p>
             )}
 
+            {confirmModal === 'force-push' && (
+              <p className="text-xs text-slate-300 leading-relaxed">
+                This skips smart merging and overwrites <code className="font-mono text-white">neet-os-sync.json</code> in your private GitHub Gist with the exact mocks, syllabus, settings, and theme currently on this device. Any newer unsynced changes from another device in the cloud will be replaced.
+              </p>
+            )}
+
+            {confirmModal === 'force-pull' && (
+              <p className="text-xs text-slate-300 leading-relaxed">
+                This skips smart merging and replaces all local mocks, syllabus progress, settings, and theme on this device with the latest snapshot stored in your private GitHub Gist. Export a JSON backup first if you have unsynced local edits you want to keep.
+              </p>
+            )}
+
+            {confirmModal === 'disconnect-sync' && (
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Your GitHub Personal Access Token and linked Gist ID will be removed from this device. Your local mocks, syllabus progress, and remote secret gist will <strong className="text-white">not</strong> be deleted.
+              </p>
+            )}
+
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
@@ -661,12 +1030,12 @@ export const Settings: React.FC<SettingsProps> = ({
                 onClick={handleConfirmModalAction}
                 disabled={isProcessingModal}
                 className={`min-h-[40px] sm:min-h-0 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-white transition-all cursor-pointer ${
-                  confirmModal === 'clear-all'
+                  confirmModal === 'clear-all' || confirmModal === 'disconnect-sync'
                     ? 'bg-rose-600 hover:bg-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.35)]'
                     : 'hover:brightness-110'
                 }`}
                 style={
-                  confirmModal !== 'clear-all'
+                  confirmModal !== 'clear-all' && confirmModal !== 'disconnect-sync'
                     ? {
                         background: `linear-gradient(135deg, ${theme.accentSecondary}, ${theme.accentPrimary})`,
                         boxShadow: `0 0 15px rgba(${theme.accentRgb}, 0.35)`,
@@ -680,7 +1049,13 @@ export const Settings: React.FC<SettingsProps> = ({
                   ? 'Wipe Everything to Zero'
                   : confirmModal === 'load-samples'
                   ? 'Load Sample Mocks'
-                  : 'Reset Syllabus'}
+                  : confirmModal === 'reset-syllabus'
+                  ? 'Reset Syllabus'
+                  : confirmModal === 'force-push'
+                  ? 'Overwrite Cloud Gist'
+                  : confirmModal === 'force-pull'
+                  ? 'Replace Local Data'
+                  : 'Disconnect Sync'}
               </button>
             </div>
           </div>

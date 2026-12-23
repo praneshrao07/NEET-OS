@@ -1,6 +1,16 @@
 import React from 'react';
-import { Plus, Calendar, ArrowRight, Stethoscope } from 'lucide-react';
-import type { KPIData, TabType } from '../types';
+import {
+  Plus,
+  Calendar,
+  ArrowRight,
+  Stethoscope,
+  Cloud,
+  CloudOff,
+  Check,
+  RefreshCw,
+  AlertCircle,
+} from 'lucide-react';
+import type { KPIData, SyncState, TabType } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { formatDisplayDate } from '../utils/spacedRepetition';
 
@@ -10,6 +20,8 @@ interface HeaderProps {
   currentTab?: TabType;
   syllabusTargetDate?: string;
   examYear?: number;
+  syncState?: SyncState;
+  onSyncClick?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -18,6 +30,8 @@ export const Header: React.FC<HeaderProps> = ({
   currentTab = 'dashboard',
   syllabusTargetDate,
   examYear = 2027,
+  syncState,
+  onSyncClick,
 }) => {
   const { theme } = useTheme();
 
@@ -41,13 +55,34 @@ export const Header: React.FC<HeaderProps> = ({
       ? 'Settings'
       : 'Dashboard';
 
+  const syncStatus = syncState?.status ?? 'disconnected';
+  const syncTitle =
+    syncStatus === 'synced'
+      ? 'Cloud Synced — tap to sync now'
+      : syncStatus === 'syncing'
+      ? 'Syncing with private GitHub Gist...'
+      : syncStatus === 'pending'
+      ? 'Offline / Pending local changes — tap to sync now'
+      : syncStatus === 'error'
+      ? `Sync Error: ${syncState?.lastError || 'Check connection or token'} — tap to retry`
+      : 'Cloud Sync not connected — tap to configure in Settings';
+
+  const srAnnouncement =
+    syncStatus === 'synced'
+      ? 'Cloud sync status: Synced.'
+      : syncStatus === 'pending'
+      ? 'Cloud sync status: Offline or pending local edits.'
+      : syncStatus === 'error'
+      ? `Cloud sync error: ${syncState?.lastError || 'Unable to sync.'}`
+      : '';
+
   return (
     <header
       className="safe-area-top min-h-[60px] md:min-h-0 md:h-20 backdrop-blur-md border-b border-[#141E2F] px-3.5 sm:px-6 flex items-center justify-between gap-2 shrink-0 select-none z-20 transition-colors duration-200"
       style={{ backgroundColor: `${theme.bgHeader}E6` }}
     >
       {/* Left Title & Subtitle (Compact Stethoscope brand on mobile; exact desktop title on md+) */}
-      <div className="min-w-0 flex items-center gap-2.5 md:block">
+      <div className="flex-1 min-w-0 flex items-center gap-2.5 md:block">
         <div
           className="md:hidden w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
           style={{
@@ -83,13 +118,13 @@ export const Header: React.FC<HeaderProps> = ({
             NEET OS • {kpi.completedCount}/{kpi.totalMocksGoal} mocks
           </p>
 
-          <h1 className="hidden md:flex font-heading font-bold text-xl text-white tracking-wide items-center gap-2">
+          <h1 className="hidden md:block font-heading font-bold text-lg xl:text-xl text-white tracking-wide truncate">
             {currentTab === 'syllabus' && 'NEET SYLLABUS & ACTIVE RECALL'}
             {currentTab === 'mock-log' && 'NEET MOCK TEST LOG'}
             {currentTab === 'settings' && 'SYSTEM SETTINGS'}
             {currentTab === 'dashboard' && 'NEET MOCK PERFORMANCE'}
           </h1>
-          <p className="hidden md:block text-xs text-[#8E9AAA] font-medium mt-0.5">
+          <p className="hidden md:block text-xs text-[#8E9AAA] font-medium mt-0.5 truncate">
             {currentTab === 'syllabus' && 'Spaced Repetition Engine • Revision Schedule & Question Tracking'}
             {currentTab === 'mock-log' && 'Comprehensive Test History & Error Tracking'}
             {currentTab === 'settings' && 'Configure Targets, Themes & Local Data Management'}
@@ -98,9 +133,9 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Center Motivational Banner */}
+      {/* Center Motivational Banner (shown when content width comfortably accommodates it, incl. 1440px desktop) */}
       <div
-        className="hidden lg:flex items-center gap-2 px-4 py-1.5 rounded-full border transition-all duration-300"
+        className="hidden min-[1360px]:flex items-center gap-2 px-3.5 py-1.5 rounded-full border shrink-0 whitespace-nowrap transition-all duration-300"
         style={{
           background: `linear-gradient(90deg, rgba(${theme.accentRgb}, 0.1) 0%, rgba(${theme.accentRgb}, 0.04) 50%, rgba(${theme.accentRgb}, 0.1) 100%)`,
           borderColor: `rgba(${theme.accentRgb}, 0.3)`,
@@ -130,16 +165,82 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
 
-      {/* Right Widgets: Progress Ring + Date + Add Mock Button */}
-      <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+      {/* Right Widgets: Sync Pill + Date + Progress Ring + Add Mock Button */}
+      <div className="flex items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0">
+        {syncState && onSyncClick && (
+          <>
+            <button
+              type="button"
+              onClick={onSyncClick}
+              disabled={syncStatus === 'syncing'}
+              title={syncTitle}
+              aria-label={syncTitle}
+              className={`flex items-center justify-center gap-1.5 min-h-[38px] min-w-[38px] sm:min-w-0 md:min-h-[34px] px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer disabled:cursor-wait ${
+                syncStatus === 'synced'
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/15'
+                  : syncStatus === 'pending'
+                  ? 'bg-amber-500/10 border-amber-500/35 text-amber-300 hover:bg-amber-500/15'
+                  : syncStatus === 'error'
+                  ? 'bg-rose-500/10 border-rose-500/40 text-rose-300 hover:bg-rose-500/15'
+                  : syncStatus === 'syncing'
+                  ? 'bg-[#0E1522] text-slate-200'
+                  : 'bg-[#0E1522] border-[#1A2840] text-slate-400 hover:text-slate-200 hover:border-slate-600'
+              }`}
+              style={
+                syncStatus === 'syncing'
+                  ? { borderColor: `rgba(${theme.accentRgb}, 0.45)`, color: theme.accentGlow }
+                  : undefined
+              }
+            >
+              {syncStatus === 'synced' && (
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Synced</span>
+                </>
+              )}
+              {syncStatus === 'syncing' && (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Syncing...</span>
+                </>
+              )}
+              {syncStatus === 'pending' && (
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+                  <CloudOff className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                  <span className="hidden 2xl:inline">Offline / Pending</span>
+                  <span className="hidden sm:inline 2xl:hidden">Pending</span>
+                </>
+              )}
+              {syncStatus === 'error' && (
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" aria-hidden="true" />
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sync Error</span>
+                </>
+              )}
+              {syncStatus === 'disconnected' && (
+                <>
+                  <Cloud className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sync</span>
+                </>
+              )}
+            </button>
+            <span className="sr-only" aria-live="polite" aria-atomic="true">
+              {srAnnouncement}
+            </span>
+          </>
+        )}
+
         {/* Date tag */}
-        <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0E1522] border border-[#1A2840] text-xs text-slate-400">
+        <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0E1522] border border-[#1A2840] text-xs text-slate-400 whitespace-nowrap shrink-0">
           <Calendar className="w-3.5 h-3.5" style={{ color: theme.accentPrimary }} />
           <span>{currentDate}</span>
         </div>
 
         {/* Circular Mini Progress Ring */}
-        <div className="hidden sm:flex items-center gap-2.5 px-3 py-1 rounded-xl bg-[#0E1522] border border-[#1A2840]">
+        <div className="hidden sm:flex items-center gap-2.5 px-3 py-1 rounded-xl bg-[#0E1522] border border-[#1A2840] whitespace-nowrap shrink-0">
           <div className="relative w-9 h-9 flex items-center justify-center">
             <svg className="w-9 h-9 transform -rotate-90" viewBox="0 0 36 36">
               <circle

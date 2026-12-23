@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build & Release NEET OS
 
 on:
   push:
@@ -12,8 +12,8 @@ permissions:
   contents: write
 
 jobs:
-  build-android-apk:
-    name: Build & Publish NEET OS Android APK
+  build-android:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: neet-tracker/package-lock.json
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -73,32 +73,114 @@ jobs:
           path: ${{ steps.apk.outputs.apk_name }}
           if-no-files-found: error
 
-      - name: Attach APK to GitHub Release on tag
-        if: startsWith(github.ref, 'refs/tags/v')
+  build-windows:
+    name: Build Windows Portable EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: neet-tracker/package-lock.json
+
+      - name: Install dependencies
+        working-directory: neet-tracker
+        run: npm ci
+
+      - name: Build Windows portable executable
+        working-directory: neet-tracker
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run electron:build:portable
+
+      - name: Verify named Windows EXE artifact
+        id: exe
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./neet-tracker/package.json').version")
+          EXE_NAME="NEET-OS-v${VERSION}-Portable.exe"
+          test -f "neet-tracker/dist-exe/${EXE_NAME}"
+          ls -lh "neet-tracker/dist-exe/${EXE_NAME}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "exe_name=${EXE_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Windows EXE workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEET-OS-v${{ steps.exe.outputs.version }}-Portable
+          path: neet-tracker/dist-exe/${{ steps.exe.outputs.exe_name }}
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read app version
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./neet-tracker/package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=NEET-OS-v${VERSION}-Android.apk" >> "$GITHUB_OUTPUT"
+          echo "exe_name=NEET-OS-v${VERSION}-Portable.exe" >> "$GITHUB_OUTPUT"
+
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: NEET-OS-v${{ steps.meta.outputs.version }}-Android
+          path: release-assets
+
+      - name: Download Windows Portable EXE artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: NEET-OS-v${{ steps.meta.outputs.version }}-Portable
+          path: release-assets
+
+      - name: Verify release assets
+        run: |
+          ls -lh release-assets/
+          sha256sum release-assets/*
+
+      - name: Create or update GitHub Release with APK & EXE
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
-          VERSION: ${{ steps.apk.outputs.version }}
-          APK_NAME: ${{ steps.apk.outputs.apk_name }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          EXE_NAME: ${{ steps.meta.outputs.exe_name }}
         run: |
+          APK_PATH="release-assets/${APK_NAME}"
+          EXE_PATH="release-assets/${EXE_NAME}"
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
-            gh release upload "${TAG_NAME}" "${APK_NAME}" --clobber
+            gh release upload "${TAG_NAME}" "${APK_PATH}" "${EXE_PATH}" --clobber
           else
             cat <<EOF > /tmp/release-notes.md
           ### Main:
-          - **Offline-first Android APK build** (\`${APK_NAME}\`, \`com.neetos.app\`, Android 7.0+ / API 24–36, v${VERSION})
-          - **100% feature parity** with v0.3, zero regression on Windows Electron desktop
+          - **Free offline-first Cloud Sync (Private GitHub Gist)** between Windows & Android (\`v${VERSION}\`)
+          - Dual release binaries: \`${APK_NAME}\` (Android 7.0+ / API 24–36) and \`${EXE_NAME}\` (Windows x64 portable)
 
           ### Highlights:
-          - **Platform-agnostic storage layer:** Uses Electron IPC on Windows unchanged, \`@capacitor/preferences\` (\`SharedPreferences\`) + \`localStorage\` mirroring on Android, and native cache + Share sheet export for JSON backups & CSV records (\`@capacitor/filesystem\` + \`@capacitor/share\`)
-          - **Mobile-responsive UI (< 768px):** Fixed themed Bottom Navigation Bar with safe-area insets and active-recall badge, compact safe-area mobile header with stethoscope icon, 2-column KPI grid, responsive Recharts trajectory graph, and card-stacked Syllabus & Mock Log views with thumb-friendly controls
-          - **Android native polish:** Hardware back-button handling (\`@capacitor/app\`), dynamic status bar styling (\`@capacitor/status-bar\`), \`adjustResize\` keyboard support, and dark \`#05070B\` adaptive icons & splash screens
-          - **Exact v0.3 parity:** All 5 luxury dark themes, flexible Exam Year & Syllabus Target Date, Spaced Repetition (R1–R4+), Undo / Reset Chapter, Fresh Start zero-data guarantee, and 720-mark NEET scoring
+          - **GitHub Gist Sync Engine (\`neet-os-sync.json\`):** Zero third-party servers, zero hardcoded secrets; tokens stay strictly in local device storage and are never exported in JSON backups
+          - **Auto-Discovery & Creation:** Enter a GitHub Personal Access Token (\`gist\` scope) once per device to automatically link or create your secret (\`public: false\`) sync gist
+          - **Offline-First & Smart Merge:** Local-first writes with \`updatedAt\` + deletion tombstones, 3-second debounced auto-push, auto-pull on launch / reconnect / foreground resume, and conflict-safe per-record merging
+          - **Header & Settings Controls:** Live status pill (\`Synced\`, \`Syncing...\`, \`Offline / Pending\`, \`Sync Error\`), manual **Sync Now**, **Disconnect**, and **Force Push / Force Pull** safety overrides with confirmation dialogs
+          - **Full v0.4 Parity:** Preserves all 5 luxury dark themes, spaced repetition (R1–R4+), flexible Exam Year & Syllabus Target Date, Fresh Start zero-data guarantee, and 720-mark NEET scoring
 
           ### Install:
-          Download \`${APK_NAME}\` below on your Android device and allow installation from your browser/file manager (or install via \`adb install -r ${APK_NAME}\`).
+          - **Android:** Download \`${APK_NAME}\` and allow installation from your browser/file manager (or \`adb install -r ${APK_NAME}\`).
+          - **Windows:** Download and run \`${EXE_NAME}\` directly (no installer required).
           EOF
-            gh release create "${TAG_NAME}" "${APK_NAME}" \
-              --title "NEET OS ${TAG_NAME} (Android APK)" \
+            gh release create "${TAG_NAME}" "${APK_PATH}" "${EXE_PATH}" \
+              --title "NEET OS ${TAG_NAME} (Windows + Android)" \
               --notes-file /tmp/release-notes.md
           fi

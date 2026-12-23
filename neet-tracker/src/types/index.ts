@@ -14,6 +14,8 @@ export interface MockTest {
   accuracy: number;    // (correct / attempted) * 100
   errorAnalysisDone: boolean;
   notes?: string;
+  updatedAt?: string;  // ISO timestamp for cloud sync conflict resolution
+  deletedAt?: string;  // ISO tombstone timestamp for synced deletions
 }
 
 import type { ThemeId } from './theme';
@@ -26,6 +28,36 @@ export interface AppSettings {
   examYear: number;           // default 2027
   syllabusTargetDate: string; // YYYY-MM-DD
   theme?: ThemeId;
+  updatedAt?: string;         // ISO timestamp for cloud sync conflict resolution
+}
+
+export type SyncStatusType = 'disconnected' | 'synced' | 'syncing' | 'pending' | 'error';
+
+export interface SyncConfig {
+  githubToken: string;
+  gistId: string | null;
+  lastSyncedAt: string | null;
+  pendingSync: boolean;
+  settingsUpdatedAt?: string | null;
+}
+
+export interface SyncPayload {
+  schemaVersion: 1;
+  lastModified: string;
+  settingsUpdatedAt: string;
+  mocks: MockTest[];
+  syllabus: ChapterProgress[];
+  settings: Omit<AppSettings, 'theme' | 'updatedAt'>;
+  theme: ThemeId;
+}
+
+export interface SyncState {
+  status: SyncStatusType;
+  isConnected: boolean;
+  gistId: string | null;
+  lastSyncedAt: string | null;
+  pendingSync: boolean;
+  lastError: string | null;
 }
 
 export type TabType = 'dashboard' | 'syllabus' | 'mock-log' | 'settings';
@@ -54,6 +86,7 @@ export interface ChapterProgress {
   lastRevisionDate?: string; // YYYY-MM-DD
   nextRevisionDue?: string | null; // YYYY-MM-DD or null
   revisionHistory?: RevisionHistoryEntry[];
+  updatedAt?: string; // ISO timestamp for cloud sync conflict resolution
 }
 
 export type DueStatusType = 'due-today' | 'overdue' | 'in-future' | 'not-scheduled';

@@ -31,6 +31,7 @@ declare global {
 
 export const STORAGE_KEYS = {
   MOCKS: 'neet_mock_tracker_mocks_v1',
+  MOCK_TOMBSTONES: 'neet_mock_tracker_mock_tombstones_v1',
   SETTINGS: 'neet_mock_tracker_settings_v1',
   SYLLABUS: 'neet_mock_tracker_syllabus_v1',
   THEME: 'neet_mock_tracker_theme_v1',
@@ -236,7 +237,7 @@ export const StorageService = {
       try {
         const electronMocks = await window.electronAPI.getMocks();
         if (Array.isArray(electronMocks)) {
-          return electronMocks;
+          return electronMocks.filter((m) => m && !m.deletedAt);
         }
       } catch (err) {
         console.warn('Error reading from Electron storage, falling back:', err);
@@ -248,7 +249,7 @@ export const StorageService = {
       if (stored !== null) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          return parsed;
+          return parsed.filter((m) => m && !m.deletedAt);
         }
       }
     } catch (e) {
@@ -259,12 +260,13 @@ export const StorageService = {
   },
 
   async saveMocks(mocks: MockTest[]): Promise<void> {
-    const serialized = JSON.stringify(mocks);
+    const cleanMocks = mocks.filter((m) => !m.deletedAt);
+    const serialized = JSON.stringify(cleanMocks);
 
     if (window.electronAPI) {
       writeLocalStorage(STORAGE_KEYS.MOCKS, serialized);
       try {
-        await window.electronAPI.saveMocks(mocks);
+        await window.electronAPI.saveMocks(cleanMocks);
       } catch (err) {
         console.error('Failed saving to Electron AppData:', err);
       }
@@ -272,6 +274,26 @@ export const StorageService = {
     }
 
     await writeNonElectronKey(STORAGE_KEYS.MOCKS, serialized);
+  },
+
+  async getMockTombstones(): Promise<MockTest[]> {
+    try {
+      const stored = await readNonElectronKey(STORAGE_KEYS.MOCK_TOMBSTONES);
+      if (stored !== null) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((m) => m && typeof m.id === 'string' && Boolean(m.deletedAt));
+        }
+      }
+    } catch (e) {
+      console.error('Failed reading mock tombstones:', e);
+    }
+    return [];
+  },
+
+  async saveMockTombstones(tombstones: MockTest[]): Promise<void> {
+    const serialized = JSON.stringify(tombstones.filter((m) => Boolean(m.deletedAt)));
+    await writeNonElectronKey(STORAGE_KEYS.MOCK_TOMBSTONES, serialized);
   },
 
   async getSettings(): Promise<AppSettings> {
@@ -400,11 +422,23 @@ export const StorageService = {
   },
 
   async exportJSON(mocks: MockTest[], settings: AppSettings, syllabus?: ChapterProgress[]): Promise<void> {
+    // Strictly export app data only — sync tokens and gistId are stored separately and never included here
+    const safeSettings: AppSettings = {
+      targetScore: settings.targetScore,
+      totalMocksGoal: settings.totalMocksGoal,
+      studentName: settings.studentName,
+      targetCollege: settings.targetCollege,
+      examYear: settings.examYear,
+      syllabusTargetDate: settings.syllabusTargetDate,
+      theme: settings.theme,
+      updatedAt: settings.updatedAt,
+    };
+
     const payload = JSON.stringify({
-      version: '0.4.0',
+      version: '0.5.0',
       exportedAt: new Date().toISOString(),
-      settings,
-      mocks,
+      settings: safeSettings,
+      mocks: mocks.filter((m) => !m.deletedAt),
       syllabus: syllabus || undefined,
     }, null, 2);
 
@@ -466,11 +500,14 @@ export const StorageService = {
     try {
       const data = JSON.parse(rawContent);
       if (Array.isArray(data)) {
-        return { mocks: data, settings: normalizeSettings(DEFAULT_SETTINGS) };
+        return {
+          mocks: data.filter((m) => m && typeof m.id === 'string' && !m.deletedAt),
+          settings: normalizeSettings(DEFAULT_SETTINGS),
+        };
       }
       if (data.mocks && Array.isArray(data.mocks)) {
         return {
-          mocks: data.mocks,
+          mocks: data.mocks.filter((m: MockTest) => m && typeof m.id === 'string' && !m.deletedAt),
           settings: normalizeSettings(data.settings),
           syllabus: Array.isArray(data.syllabus) ? data.syllabus : undefined,
         };
